@@ -79,6 +79,8 @@ export default function Home() {
   const inflightRef = useRef(0);
   const writeSeqRef = useRef(0);
   const resetPromiseRef = useRef<Promise<boolean> | null>(null);
+  const lastSavedRef = useRef<Map<string, Item>>(new Map()); // 칸별 마지막 서버 응답 행 — 실행취소 증감 계산용
+  const undoGenRef = useRef<Map<string, number>>(new Map()); // 칸별 실행취소 세대 — 바뀌면 앞선 응답은 기록·토스트를 건너뛴다
 
   const fetchItems = useCallback(async () => {
     const seq = writeSeqRef.current;
@@ -119,7 +121,8 @@ export default function Home() {
 
   const categoryItems = items.filter(i => i.category === activeCategory);
   const showExpiry = ['오믈렛 및 마카롱', '도쿄롤', '케익'].includes(activeCategory);
-  const sortedItems = reorderMode ? reorderItems : categoryItems;
+  // 위치변경 중에도 순서만 사본을 따르고 값은 최신 행으로 — +/− 결과가 칸에 보이게
+  const sortedItems = reorderMode ? reorderItems.map(r => items.find(i => i.id === r.id) ?? r) : categoryItems;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -227,7 +230,7 @@ export default function Home() {
 
   // 같은 품목·칸의 저장은 앞 요청이 끝난 뒤 보낸다(순서 뒤바뀜 방지). 진행 중 초기화가 있으면 그 뒤에 보낸다.
   // saved: 성공이면 서버 행, 실패면 null, 초기화 실패로 보내지 않았으면 undefined. last: 이 칸의 마지막 요청인지
-  const queueStockPatch = (key: string, body: object) => {
+  const queueStockPatch = (key: string, body: object | (() => object)) => {
     const reset = resetPromiseRef.current;
     inflightRef.current++;
     writeSeqRef.current++;
@@ -239,9 +242,12 @@ export default function Home() {
             const res = await fetch('/api/items', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body),
+              body: JSON.stringify(typeof body === 'function' ? body() : body),
             });
-            return res.ok ? (await res.json() as SavedItem) : null;
+            if (!res.ok) return null;
+            const saved = await res.json() as SavedItem;
+            lastSavedRef.current.set(key, saved);
+            return saved;
           } catch {
             return null;
           }
@@ -274,8 +280,16 @@ export default function Home() {
     setStockValue(id, field, next);
 
     const logKey = `${id}-${field}`;
+    const gen = undoGenRef.current.get(logKey) ?? 0;
     const { saved, last } = await queueStockPatch(logKey, { id, ...body });
-    if (saved === undefined) return; // 초기화 실패 — 화면은 runReset 이 되돌렸다
+    if (saved === undefined) {
+      // 초기화 실패 — runReset 은 매장 칸만 되돌리므로 팬트리·사무실은 여기서 되돌린다
+      if (field !== 'stock') {
+        setStockValue(id, field, cur => cur - change);
+        toast.error('저장 실패. 다시 시도해주세요.');
+      }
+      return;
+    }
 
     if (!saved) {
       setStockValue(id, field, cur => cur - change);
@@ -284,6 +298,7 @@ export default function Home() {
     }
     // 뒤에 더 보낼 요청이 없을 때만 서버 값으로 맞춘다 — 연타 중엔 화면 값을 유지
     if (last) setStockValue(id, field, () => saved[field] ?? 0);
+    if ((undoGenRef.current.get(logKey) ?? 0) !== gen) return; // 그사이 실행취소됨 — 기록·토스트 없음
 
     const oldValue = saved.prev?.[field] ?? before;
     const newValue = saved[field] ?? 0;
@@ -345,8 +360,12 @@ export default function Home() {
         onClick: () => {
           clearTimeout(toastDismissTimersRef.current.get(toastId));
           toastDismissTimersRef.current.delete(toastId);
+          undoGenRef.current.set(logKey, (undoGenRef.current.get(logKey) ?? 0) + 1);
           setStockValue(id, field, () => originalOldValue);
-          queueStockPatch(logKey, { id, [field]: originalOldValue }).then(({ saved: undone, last: undoLast }) => {
+          // 증감으로 되돌린다 — 차례가 왔을 때의 마지막 서버 값 기준이라 다른 기기가 넣은 증감은 남는다
+          queueStockPatch(logKey, () => ({
+            id, field, delta: originalOldValue - (lastSavedRef.current.get(logKey)?.[field] ?? newValue),
+          })).then(({ saved: undone, last: undoLast }) => {
             if (undone === undefined) return;
             if (!undone) {
               setStockValue(id, field, () => newValue);
@@ -493,9 +512,17 @@ export default function Home() {
   const runReset = (snapshot: { id: string; stock: number }[]) => {
     undoTimerRef.current = null;
     resetSnapshotRef.current = [];
+    // 이미 나간 초기화에 '실행취소'가 남지 않게 토스트를 닫는다
+    toast.dismiss(RESET_TOAST_ID);
+    clearTimeout(toastDismissTimersRef.current.get(RESET_TOAST_ID));
+    toastDismissTimersRef.current.delete(RESET_TOAST_ID);
     inflightRef.current++;
     writeSeqRef.current++;
-    const done: Promise<boolean> = fetch('/api/items/reset', { method: 'POST' })
+    const done: Promise<boolean> = fetch('/api/items/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snapshot }),
+    })
       .then(res => res.ok, () => false)
       .then(ok => {
         inflightRef.current--;

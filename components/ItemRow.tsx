@@ -188,7 +188,7 @@ const StockCell = forwardRef<StockCellRef, {
         {...pressHandlers(-1)}
         disabled={value <= 0}
         aria-label="감소"
-        className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none"
+        className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none touch-manipulation [-webkit-touch-callout:none]"
       >
         <Minus className="w-4 h-4" />
       </button>
@@ -206,7 +206,7 @@ const StockCell = forwardRef<StockCellRef, {
         {...pressHandlers(1)}
         disabled={value >= maxVal}
         aria-label="증가"
-        className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none"
+        className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none touch-manipulation [-webkit-touch-callout:none]"
       >
         <Plus className="w-4 h-4" />
       </button>
