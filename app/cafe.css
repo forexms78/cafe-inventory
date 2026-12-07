@@ -109,6 +109,10 @@ html:is([data-cafe-theme="usagi"], [data-cafe-theme="kuri"]) :is(.hd-t, .empty b
 .cf-toast-d { margin-top: 2px; font-size: var(--text-supporting-size); opacity: .8; }
 .cf-toast-act { flex-shrink: 0; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-element); background: transparent; color: inherit;
   font: 600 var(--text-body-size)/1 var(--font-family-body); cursor: pointer; }
+.cf-toast-x { order: 9; flex-shrink: 0; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-element); background: transparent; color: inherit; opacity: .8; cursor: pointer;
+  display: grid; place-items: center; }
+.cf-toast-x:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.cf-toast-x:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .cf-toast-act:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .cf-toast-act:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 

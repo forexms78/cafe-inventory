@@ -1,0 +1,10 @@
+/* 메뉴 화면 — 색은 Astryx 토큰만 */
+.me { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 0; }
+.me-t { min-width: 0; flex: 1; }
+.me-n { margin: 0; font-size: var(--text-large-size); font-weight: 600; overflow-wrap: anywhere; }
+.me-s { margin: 2px 0 0; font-size: var(--text-supporting-size); color: var(--color-text-secondary); }
+.me-img { width: 44px; height: 44px; flex-shrink: 0; object-fit: contain; }
+.mi { width: 36px; height: 36px; border-radius: var(--radius-element); display: grid; place-items: center; background: var(--color-background-muted); color: var(--color-icon-primary); }
+.mi-err { background: var(--color-error-muted); color: var(--color-text-error); }
+.err { color: var(--color-text-error); }
+.foot { margin: 40px 0 0; text-align: center; font-size: var(--text-supporting-size); color: var(--color-text-secondary); }

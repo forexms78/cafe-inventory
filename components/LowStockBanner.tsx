@@ -1,69 +1,50 @@
 'use client';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { CircleCheck } from 'lucide-react';
 import { Item, getStockStatus } from '@/types';
-import { TriangleAlert, CircleCheck } from 'lucide-react';
 
 interface Props {
   items: Item[];
   loading: boolean;
+  failed?: boolean;
   onSelect: (item: Item) => void;
 }
 
 const totalStock = (i: Item) => i.stock + (i.pantry_stock ?? 0) + (i.office_stock ?? 0);
 
-// 부족·주의 요약 스트립 — 로딩/0건/칩 모두 같은 h-11 슬롯이라 레이아웃 밀림 없음
-export default function LowStockBanner({ items, loading, onSelect }: Props) {
+// 부족·주의 줄 — 옆으로 밀고, 품목을 누르면 그 줄로 간다. 로딩·0건·칩 모두 같은 높이라 아래가 밀리지 않는다
+export default function LowStockBanner({ items, loading, failed, onSelect }: Props) {
   const danger = items.filter(i => getStockStatus(i) === 'danger');
   const warning = items.filter(i => getStockStatus(i) === 'warning');
 
+  if (loading && failed) return null; // 첫 불러오기 실패 — 뼈대를 계속 그리지 않는다
+  if (loading) {
+    return (
+      <div className="strip" aria-hidden="true">
+        {[64, 96, 80, 88].map((w, n) => <Skeleton key={n} width={w} height={32} radius="rounded" index={n} />)}
+      </div>
+    );
+  }
+  if (danger.length === 0 && warning.length === 0) {
+    return (
+      <div className="strip">
+        <p className="strip-ok"><CircleCheck size={18} strokeWidth={2} aria-hidden="true" />모든 품목 정상</p>
+      </div>
+    );
+  }
   return (
-    <div className="h-11 mb-4">
-      {loading ? (
-        <div className="flex gap-2 overflow-hidden" aria-hidden="true">
-          <span className="h-11 w-24 rounded-xl bg-pink-100 animate-pulse shrink-0" />
-          <span className="h-11 w-32 rounded-xl bg-pink-100 animate-pulse shrink-0" />
-          <span className="h-11 w-28 rounded-xl bg-pink-100 animate-pulse shrink-0" />
-        </div>
-      ) : danger.length === 0 && warning.length === 0 ? (
-        <p className="h-11 flex items-center gap-1.5 text-sm font-medium text-emerald-600">
-          <CircleCheck className="w-4 h-4 shrink-0" />
-          모든 품목 정상
-        </p>
-      ) : (
-        <div className="flex gap-2 h-11 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {/* V-C 카운트 칩 — 잉크 채움 */}
-          <span className="h-11 px-4 rounded-xl bg-gray-800 text-white flex items-center gap-1.5 text-[13px] font-bold shrink-0 whitespace-nowrap">
-            <TriangleAlert className="w-4 h-4 shrink-0" />
-            {[
-              danger.length > 0 && `부족 ${danger.length}`,
-              warning.length > 0 && `주의 ${warning.length}`,
-            ].filter(Boolean).join(' · ')}
-          </span>
-          {danger.map(item => (
-            <button
-              key={item.id}
-              onClick={() => onSelect(item)}
-              aria-label={`${item.name} 재고 ${totalStock(item)} — 품목으로 이동`}
-              className="h-11 px-3.5 rounded-xl bg-red-50 flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap hover:brightness-95 transition-all"
-            >
-              <span className="w-1.5 h-1.5 rounded-[2px] bg-red-400 shrink-0" />
-              <span className="font-semibold text-red-600">{item.name}</span>
-              <span className="font-bold text-red-600 tabular-nums">{totalStock(item)}</span>
-            </button>
-          ))}
-          {warning.map(item => (
-            <button
-              key={item.id}
-              onClick={() => onSelect(item)}
-              aria-label={`${item.name} 재고 ${totalStock(item)} — 품목으로 이동`}
-              className="h-11 px-3.5 rounded-xl bg-yellow-50 flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap hover:brightness-95 transition-all"
-            >
-              <span className="w-1.5 h-1.5 rounded-[2px] bg-yellow-400 shrink-0" />
-              <span className="font-semibold text-yellow-600">{item.name}</span>
-              <span className="font-bold text-yellow-600 tabular-nums">{totalStock(item)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="strip" role="group" aria-label="부족·주의 품목">
+      <span className="strip-sum">
+        <Badge variant="error" label={`부족 ${danger.length}`} />
+        <Badge variant="warning" label={`주의 ${warning.length}`} />
+      </span>
+      {[...danger.map(i => [i, 'danger'] as const), ...warning.map(i => [i, 'warning'] as const)].map(([i, s]) => (
+        <span className="chip" key={i.id} data-st={s}>
+          <Button variant="secondary" size="md" label={i.name} endContent={<b className="chip-n">{totalStock(i)}</b>} onClick={() => onSelect(i)} />
+        </span>
+      ))}
     </div>
   );
 }

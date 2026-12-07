@@ -1,7 +1,7 @@
 'use client';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import ItemRow, { ItemRowRef } from '@/components/ItemRow';
+import ItemRow, { ItemRowRef, CellSave } from '@/components/ItemRow';
 import { Item, CafeUser } from '@/types';
 import { forwardRef } from 'react';
 
@@ -11,6 +11,7 @@ interface Props {
   showExpiry: boolean;
   minEditMode?: boolean;
   deleteMode?: boolean;
+  saveState?: Record<string, CellSave>;
   onStockChange: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', value: number) => void;
   onStockStep: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', delta: number) => void;
   onProductNameChange: (id: string, name: string | null) => void;

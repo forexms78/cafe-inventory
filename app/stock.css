@@ -1,0 +1,128 @@
+/* 재고 화면 — 시안 app2.css 의 검색·부족 줄·카테고리·표·스테퍼·바로가기 줄. 색은 전부 Astryx 토큰.
+   조상 클래스로 묶지 않는다: 폭파 효과가 [data-explodable] 를 body 로 복제해도 모양이 그대로 나와야 한다.
+   폭 700px 이상 = 넓은 화면(cafe.css 와 같은 기준). */
+
+/* 저장 중·저장됨 칸과 검색으로 찾은 줄의 바탕 — 캐릭터 테마는 강조색 옅은 바탕 */
+.tbl, .qty { --qty-hi: var(--color-background-muted); }
+html:is([data-cafe-theme="usagi"], [data-cafe-theme="kuri"]) :is(.tbl, .qty) { --qty-hi: var(--color-accent-muted); }
+
+/* 머리 오른쪽(폭파·품목 추가) */
+.hd-end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* 검색 */
+.srch { position: relative; z-index: 35; margin-bottom: 12px; }
+.pop { position: absolute; left: 0; right: 0; top: calc(100% + 6px); max-height: 320px; overflow: auto; padding: 6px; border: 1px solid var(--color-border);
+  border-radius: var(--radius-container); background: var(--color-background-popover); box-shadow: var(--shadow-med); }
+.pop-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-element);
+  background: transparent; color: var(--color-text-primary); font: inherit; font-size: var(--text-body-size); text-align: left; cursor: pointer; }
+.pop-row:hover, .pop-row:focus-visible { background: var(--color-background-muted); }
+.pop-row:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+.pop-n { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-c { flex-shrink: 0; font-size: var(--text-supporting-size); color: var(--color-text-secondary); }
+.pop-empty { display: flex; align-items: center; gap: 10px; padding: 8px 10px; color: var(--color-text-secondary); font-size: var(--text-body-size); }
+.pop-empty img { width: 36px; height: 36px; object-fit: contain; }
+
+/* 부족·주의 줄 — 폰에서는 화면 끝까지 민다 */
+.strip { display: flex; align-items: center; gap: 8px; min-height: 36px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 8px; padding: 2px 16px; }
+.strip::-webkit-scrollbar { display: none; }
+.strip-sum { display: flex; gap: 4px; flex-shrink: 0; margin-right: 4px; }
+.strip-ok { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-success); }
+.strip > * { flex-shrink: 0; }
+.chip-n { margin-left: 2px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text-error); }
+.chip[data-st="warning"] .chip-n { color: var(--color-text-warning); }
+
+/* 카테고리 탭 — 넘김 화살표(44px)가 끝 탭 글자를 덮지 않게 Astryx 기본 흐림(32px)을 화살표 폭+32px 로 넓힌다 */
+.cats { min-width: 0; margin: 0 -16px 4px; padding: 0 16px; }
+.cats .astryx-tab-strip { scroll-padding-inline: calc(var(--_tab-strip-bleed, 0px) + 96px) !important; }
+.cats .astryx-tab-strip.xoj6v2h { mask-image: linear-gradient(to left, transparent calc(var(--_tab-strip-bleed) + 52px), black calc(var(--_tab-strip-bleed) + 96px)) !important; }
+.cats .astryx-tab-strip.x1hua2o0 { mask-image: linear-gradient(to right, transparent calc(var(--_tab-strip-bleed) + 52px), black calc(var(--_tab-strip-bleed) + 96px)) !important; }
+.cats .astryx-tab-strip.xq05pg6 { mask-image: linear-gradient(to right, transparent calc(var(--_tab-strip-bleed) + 52px), black calc(var(--_tab-strip-bleed) + 96px), black calc(100% - var(--_tab-strip-bleed) - 96px), transparent calc(100% - var(--_tab-strip-bleed) - 52px)) !important; }
+
+/* 모드(최소수량 수정·삭제) 끝내기 단추 줄 */
+.modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+
+/* 재고 표 */
+.tbl { min-width: 0; margin-bottom: 32px; }
+.colhd { display: flex; align-items: center; padding: 10px 0 6px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border); }
+.c-name { flex: 1; min-width: 0; margin-right: 8px; }
+.c-step { width: 132px; text-align: center; }
+.c-n { width: 40px; text-align: center; letter-spacing: -.02em; }
+.c-del { width: 52px; flex-shrink: 0; display: flex; justify-content: flex-end; }
+.tbl .astryx-item { padding-inline: 0; transition: background-color .3s; }
+.tbl li[data-flash] { background: var(--qty-hi); }
+.tbl .ds { flex-wrap: wrap; row-gap: 2px; } /* 폰에서 최소·유통기한·가격 비교가 스테퍼를 덮지 않게 줄을 넘긴다 */
+.cells { display: flex; align-items: center; flex-shrink: 0; }
+.tbl-msg { margin: 0; padding: 56px 16px; text-align: center; font-size: var(--text-body-size); color: var(--color-text-secondary); }
+.tbl-err { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 16px; text-align: center; color: var(--color-text-secondary); }
+.tbl-err p { margin: 0; }
+.tbl-foot { padding: 16px 0; }
+
+/* 줄 안 작은 단추 — 끌기 손잡이·가격 비교·유통기한 */
+.drag { width: 28px; height: 44px; display: grid; place-items: center; flex-shrink: 0; color: var(--color-icon-secondary); cursor: grab; touch-action: none; }
+.drag:active { cursor: grabbing; }
+.cart-b { position: relative; width: 28px; height: 28px; margin: -6px 0; padding: 0; border: 0; border-radius: var(--radius-element); display: grid; place-items: center;
+  background: none; color: var(--color-icon-accent); cursor: pointer; }
+.cart-b::after { content: ""; position: absolute; inset: -8px; }
+.ex-b { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-underline-offset: 2px; }
+.ex-b:hover { text-decoration: underline; }
+:is(.cart-b, .ex-b, .drag):focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; border-radius: 4px; }
+.min-in, .pn-in { height: 28px; padding: 0 6px; border: 1px solid var(--color-border-emphasized); border-radius: 6px; outline: 0;
+  background: var(--color-background-surface); color: var(--color-text-primary); font: inherit; font-size: 12px; }
+.min-in { width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.pn-in { width: 200px; max-width: 100%; }
+:is(.min-in, .pn-in):focus { border-color: var(--focus-outline-color); }
+.min-l { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 제품명(넓은 화면만) — 긴 이름은 줄임표로, 스테퍼를 덮지 않게 */
+.nm-pn { display: none; margin-left: 4px; flex: 0 1 auto !important; min-width: 0; overflow: hidden; }
+.nm-pn .astryx-button { max-width: 100%; color: var(--color-text-secondary) !important; font-weight: 400 !important; }
+.nm-pn .astryx-button > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 매장 스테퍼 · 숫자 칸 */
+.step { display: flex; align-items: center; justify-content: space-between; width: 132px; }
+.step-ro { justify-content: center; }
+.step-b { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.qty { position: relative; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-element); background: transparent; color: var(--color-text-primary);
+  font: 600 var(--text-large-size)/1 var(--font-family-body); font-variant-numeric: tabular-nums; cursor: text;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: background-color .16s; }
+.qty:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+.qty-ro { cursor: default; }
+.num-c { width: 40px; flex-shrink: 0; display: flex; justify-content: center; }
+.num-c.qty { font-weight: 500; }
+.qty-r { display: flex; align-items: flex-start; gap: 1px; }
+.qty-d { margin-top: -2px; padding: 0 3px; border-radius: 4px; background: var(--color-accent); color: var(--color-on-accent); font-size: 9.5px; line-height: 13px; font-weight: 700; }
+.qty-s { display: none; font-size: 10px; line-height: 12px; font-weight: 600; white-space: nowrap; }
+.qty:is([data-st="saving"], [data-st="saved"], [data-st="fail"]) .qty-s { display: block; }
+.qty:is([data-st="saving"], [data-st="saved"]) { background: var(--qty-hi); font-weight: 700; }
+.qty[data-st="saving"] .qty-s { color: var(--color-text-secondary); }
+.qty[data-st="saved"] .qty-s { color: var(--color-text-success); }
+.qty[data-st="fail"] { background: var(--color-error-muted); }
+.qty[data-st="fail"] .qty-s { color: var(--color-text-error); }
+html:is([data-cafe-theme="usagi"], [data-cafe-theme="kuri"]) .qty[data-st="saved"] { animation: cf-squish .32s ease-out; }
+@keyframes cf-squish { 0% { transform: scale(1); } 40% { transform: scale(1.12, .9); } 100% { transform: scale(1); } }
+.qin { width: 44px; height: 44px; margin: 0; padding: 0; border: 2px solid var(--focus-outline-color); border-radius: var(--radius-element); outline: 0;
+  background: var(--color-background-surface); color: var(--color-text-primary); font: 600 var(--text-large-size)/1 var(--font-family-body); text-align: center; font-variant-numeric: tabular-nums; }
+.num-c .qin { width: 40px; }
+
+/* 오른쪽 카테고리 바로가기(폰) — 누르는 자리는 왼쪽으로 44px, 높이 44px */
+.rail { position: fixed; right: 2px; top: 50%; transform: translateY(-50%); z-index: 30; width: 26px; padding: 4px 0; display: flex; flex-direction: column; align-items: center;
+  background: var(--color-background-surface); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
+.rail button { position: relative; width: 24px; height: 44px; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: inherit; }
+.rail button::after { content: ""; position: absolute; inset: 0 0 0 -16px; }
+.rail button:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; border-radius: 50%; }
+.rail span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--color-text-secondary); }
+.rail [aria-current] span { background: var(--color-accent); color: var(--color-on-accent); }
+
+@media (max-width: 699.98px) {
+  .cats { padding-right: 38px; } /* 넘김 화살표가 오른쪽 바로가기 줄에 닿지 않게 */
+  .tbl { margin-right: 46px; } /* 오른쪽 바로가기 줄 자리 — 누름 자리(왼쪽 16+24+오른쪽 2 = 42px)와 겹치지 않게 */
+}
+@media (min-width: 700px) {
+  .strip, .cats { margin-inline: 0; padding-inline: 0; }
+  .nm-pn { display: inline-flex; }
+  .rail { display: none; }
+}
+@media (max-height: 520px) { .rail { display: none; } } /* 가로로 돌린 폰 — 아래 탭에 가려지니 숨긴다 */
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-cafe-theme="usagi"], [data-cafe-theme="kuri"]) .qty[data-st="saved"] { animation: none; }
+}

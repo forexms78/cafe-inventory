@@ -1,4 +1,5 @@
 'use client';
+import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { CATEGORIES, Category } from '@/types';
 
 interface Props {
@@ -6,22 +7,13 @@ interface Props {
   onChange: (c: Category) => void;
 }
 
+// 옆으로 미는 카테고리 탭 — 넘김 화살표 아래 글자 흐림은 app/stock.css 의 .cats
 export default function CategoryTabs({ active, onChange }: Props) {
   return (
-    <div className="flex flex-wrap gap-2 mb-5">
-      {CATEGORIES.map(cat => (
-        <button
-          key={cat}
-          onClick={() => onChange(cat)}
-          className={`px-4 py-2 rounded-lg text-base font-semibold transition-all duration-200 ${
-            active === cat
-              ? 'bg-pink-500 text-white'
-              : 'bg-pink-50 text-pink-600 hover:bg-pink-100 border border-pink-200'
-          }`}
-        >
-          {cat}
-        </button>
-      ))}
+    <div className="cats">
+      <TabList value={active} onChange={v => onChange(v as Category)} size="lg" overflow="scroll" hasDivider aria-label="카테고리">
+        {CATEGORIES.map(cat => <Tab key={cat} value={cat} label={cat} />)}
+      </TabList>
     </div>
   );
 }

@@ -1,7 +1,11 @@
 'use client';
 import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { Item, CafeUser, getStockStatus, Unit } from '@/types';
-import { Plus, Minus, ShoppingCart, Pencil } from 'lucide-react';
+import { Plus, Minus, ShoppingCart, Pencil, GripVertical, Trash2 } from 'lucide-react';
+import { Item as Row } from '@astryxdesign/core/Item';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { Button } from '@astryxdesign/core/Button';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
 import PriceCompareModal from '@/components/PriceCompareModal';
 import ExpiryModal from '@/components/ExpiryModal';
 import { playClickSound } from '@/lib/sounds';
@@ -16,7 +20,8 @@ interface Props {
   deleteMode?: boolean;
   dragHandleProps?: Record<string, unknown>;
   dragStyle?: React.CSSProperties;
-  dragRef?: (el: HTMLDivElement | null) => void;
+  dragRef?: (el: HTMLElement | null) => void;
+  saveState?: Record<string, CellSave>;
   onStockChange: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', value: number) => void;
   onStockStep: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', delta: number) => void;
   onProductNameChange: (id: string, name: string | null) => void;
@@ -29,23 +34,11 @@ export interface ItemRowRef {
   focusStock: () => void;
 }
 
-// V-C: 행 배경은 항상 화이트 — 상태는 좌측 바 + 수치 색으로만 (스캔 소음 제거)
-const ROW_COLORS = {
-  danger: 'bg-white',
-  warning: 'bg-white',
-  ok: 'bg-white',
-};
-
-const BAR_COLORS = {
-  danger: 'bg-red-400',
-  warning: 'bg-yellow-400',
-};
-
-const STOCK_COLORS = {
-  danger: 'text-red-600 font-bold',
-  warning: 'text-yellow-600 font-semibold',
-  ok: 'text-emerald-600 font-medium',
-};
+type StockField = 'stock' | 'pantry_stock' | 'office_stock';
+/** 숫자 칸 표시(저장 중·저장됨·실패). base = 이번에 바꾸기 시작한 값(+N 계산용). 상태는 app/page.tsx 의 saveStock 이 적는다 */
+export type CellSave = { st: 'saving' | 'saved' | 'fail'; base: number };
+const FIELD_LABEL: Record<StockField, string> = { stock: '매장', pantry_stock: '팬트리', office_stock: '사무실' };
+const ST_TEXT = { saving: '저장 중', saved: '저장됨', fail: '실패' } as const;
 
 interface StockCellRef {
   startEditing: () => void;
@@ -55,7 +48,8 @@ const StockCell = forwardRef<StockCellRef, {
   value: number;
   field: 'stock' | 'pantry_stock' | 'office_stock';
   itemId: string;
-  colorClass: string;
+  name: string;
+  save?: CellSave;
   canEdit: boolean;
   unit?: Unit;
   compact?: boolean;
@@ -63,7 +57,7 @@ const StockCell = forwardRef<StockCellRef, {
   onStockStep?: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', delta: number) => void;
   onEnterKey?: () => void;
   onTabKey?: () => void;
-}>(function StockCell({ value, field, itemId, colorClass, canEdit, unit, compact, onStockChange, onStockStep, onEnterKey, onTabKey }, ref) {
+}>(function StockCell({ value, field, itemId, name, save, canEdit, unit, compact, onStockChange, onStockStep, onEnterKey, onTabKey }, ref) {
   const isPercent = unit === '%';
   const maxVal = isPercent ? 100 : Infinity;
   const [editing, setEditing] = useState(false);
@@ -149,13 +143,19 @@ const StockCell = forwardRef<StockCellRef, {
     onClick: (e: React.MouseEvent) => handleStep(e, delta),
   });
 
-  if (!canEdit) return <span className={`text-sm tabular-nums ${colorClass}`}>{displayValue}</span>;
+  const label = `${name} ${FIELD_LABEL[field]}`;
+
+  if (!canEdit) {
+    const ro = <span className={compact ? 'num-c qty qty-ro' : 'qty qty-ro'}>{displayValue}</span>;
+    return compact ? ro : <span className="step step-ro">{ro}</span>;
+  }
 
   const editInput = (
     <input
       ref={inputRef}
       type="text"
       inputMode="numeric"
+      aria-label={`${label} 수량`}
       value={inputVal}
       onChange={e => setInputVal(e.target.value)}
       onBlur={commitEdit}
@@ -164,58 +164,61 @@ const StockCell = forwardRef<StockCellRef, {
         else if (e.key === 'Tab') { e.preventDefault(); commitEdit(); onTabKey?.(); }
         else if (e.key === 'Escape') setEditing(false);
       }}
-      className="w-11 h-9 text-center text-sm border border-pink-300 rounded-md outline-none focus:ring-1 focus:ring-pink-400"
+      className="qin"
     />
   );
 
-  // 팬트리·사무실 — 숫자만 표시, 탭하면 직접 입력 (시안 준수)
-  if (compact) {
-    return editing ? editInput : (
-      <button
-        onClick={handleClickNum}
-        data-stock-btn={field}
-        className={`min-w-11 h-11 text-sm tabular-nums ${colorClass} hover:underline underline-offset-2 cursor-text`}
-        title="클릭하여 직접 입력"
-      >
-        {displayValue}
-      </button>
-    );
-  }
+  // 숫자 칸 — 누르면 직접 입력. 저장 중·저장됨·실패와 이번에 바꾼 양(+N, 매장만)을 칸 안에 보여 준다
+  const st = save?.st;
+  const d = save && st !== 'fail' ? value - save.base : 0;
+  const numButton = (
+    <button
+      type="button"
+      onClick={handleClickNum}
+      data-stock-btn={field}
+      data-st={st}
+      className={compact ? 'num-c qty' : 'qty'}
+      aria-label={`${label} ${displayValue}, 눌러서 직접 입력`}
+    >
+      <span className="qty-r">
+        <span>{displayValue}</span>
+        {!compact && d !== 0 && <span className="qty-d">{d > 0 ? `+${d}` : d}</span>}
+      </span>
+      <span className="qty-s" aria-live={compact ? undefined : 'polite'}>{st ? ST_TEXT[st] : ''}</span>
+    </button>
+  );
 
+  // 팬트리·사무실 — 숫자만 표시, 탭하면 직접 입력
+  if (compact) return editing ? <span className="num-c">{editInput}</span> : numButton;
+
+  // Astryx 단추는 isDisabled 를 aria-disabled 로 건다 — 누르기·떼기 이벤트는 그대로 오고 click 만 막힌다
   return (
-    <div className="flex items-center justify-center gap-0.5">
-      <button
+    <div className="step">
+      <IconButton
         {...pressHandlers(-1)}
-        disabled={value <= 0}
-        aria-label="감소"
-        className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none touch-manipulation [-webkit-touch-callout:none]"
-      >
-        <Minus className="w-4 h-4" />
-      </button>
-      {editing ? editInput : (
-        <button
-          onClick={handleClickNum}
-          data-stock-btn={field}
-          className={`w-9 h-11 text-center text-base tabular-nums ${colorClass} hover:underline underline-offset-2 cursor-text`}
-          title="클릭하여 직접 입력"
-        >
-          {displayValue}
-        </button>
-      )}
-      <button
+        icon={<Minus size={18} strokeWidth={2} aria-hidden="true" />}
+        label={`${label} 하나 빼기`}
+        variant="secondary"
+        size="lg"
+        isDisabled={value <= 0}
+        className="step-b"
+      />
+      {editing ? editInput : numButton}
+      <IconButton
         {...pressHandlers(1)}
-        disabled={value >= maxVal}
-        aria-label="증가"
-        className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none touch-manipulation [-webkit-touch-callout:none]"
-      >
-        <Plus className="w-4 h-4" />
-      </button>
+        icon={<Plus size={18} strokeWidth={2} aria-hidden="true" />}
+        label={`${label} 하나 더하기`}
+        variant="secondary"
+        size="lg"
+        isDisabled={value >= maxVal}
+        className="step-b"
+      />
     </div>
   );
 });
 
 const ItemRow = forwardRef<ItemRowRef, Props>(function ItemRow(
-  { item, user, showExpiry, highlighted, reorderMode, minEditMode, deleteMode, dragHandleProps, dragStyle, dragRef, onStockChange, onStockStep, onProductNameChange, onExpiryChange, onMinQtyChange, onDelete },
+  { item, user, showExpiry, highlighted, reorderMode, minEditMode, deleteMode, dragHandleProps, dragStyle, dragRef, saveState, onStockChange, onStockStep, onProductNameChange, onExpiryChange, onMinQtyChange, onDelete },
   ref
 ) {
   const status = getStockStatus(item);
@@ -225,7 +228,7 @@ const ItemRow = forwardRef<ItemRowRef, Props>(function ItemRow(
   const stockRef = useRef<StockCellRef>(null);
   const pantryRef = useRef<StockCellRef>(null);
   const officeRef = useRef<StockCellRef>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLElement>(null);
 
   const [editingProductName, setEditingProductName] = useState(false);
   const [productNameInput, setProductNameInput] = useState('');
@@ -255,192 +258,173 @@ const ItemRow = forwardRef<ItemRowRef, Props>(function ItemRow(
     setEditingProductName(false);
   };
 
-  const combinedRef = useCallback((el: HTMLDivElement | null) => {
-    (rowRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+  const combinedRef = useCallback((el: HTMLElement | null) => {
+    (rowRef as React.MutableRefObject<HTMLElement | null>).current = el;
     dragRef?.(el);
   }, [dragRef]);
 
-  return (
-    <>
-      {item.product_name && (
-        <PriceCompareModal
-          open={showPriceModal}
-          itemName={item.name}
-          productName={item.product_name}
-          onClose={() => setShowPriceModal(false)}
-        />
+  const cell = (field: StockField) => saveState?.[`${item.id}-${field}`];
+
+  // 품목 이름 아래 줄 — 상태 점 · 최소·단위 · 유통기한 · 가격 비교 · 제품명(넓은 화면)
+  const description = (
+    <span className="ds">
+      {status !== 'ok' && <StatusDot variant={status === 'danger' ? 'error' : 'warning'} label={status === 'danger' ? '부족' : '주의'} />}
+      {minEditMode && canEdit ? (
+        <label className="min-l">
+          최소
+          <input
+            key={`${item.id}-min`}
+            type="text"
+            defaultValue={item.min_qty}
+            onBlur={e => {
+              const val = e.target.value.trim();
+              if (val && val !== item.min_qty) onMinQtyChange?.(item.id, val);
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') { e.currentTarget.value = item.min_qty; e.currentTarget.blur(); }
+            }}
+            className="min-in"
+          />
+          · {unit}
+        </label>
+      ) : (
+        <span>최소 {item.min_qty} · {unit}</span>
       )}
-      <ExpiryModal
-        open={showExpiryModal}
-        itemName={item.name}
-        currentExpiry={item.expiry_date ?? null}
-        onClose={() => setShowExpiryModal(false)}
-        onSave={(expiry) => onExpiryChange(item.id, expiry)}
-      />
-    <div
+      {showExpiry && (
+        canEdit ? (
+          <span>· <button type="button" className="ex-b" onClick={() => setShowExpiryModal(true)} aria-label={`${item.name} 유통기한 ${item.expiry_date ?? '없음'}, 눌러서 고치기`}>{item.expiry_date ?? '유통기한 없음'}</button></span>
+        ) : (
+          <span>· {item.expiry_date ?? '유통기한 없음'}</span>
+        )
+      )}
+      {item.product_name && (
+        <span>
+          <button type="button" className="cart-b" onClick={() => setShowPriceModal(true)} aria-label={`${item.name} 가격 비교`}>
+            <ShoppingCart size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </span>
+      )}
+      {canEdit && (
+        <span className="nm-pn">
+          {editingProductName ? (
+            <input
+              autoFocus
+              type="text"
+              aria-label={`${item.name} 제품명`}
+              value={productNameInput}
+              onChange={e => setProductNameInput(e.target.value)}
+              onBlur={commitProductNameEdit}
+              onKeyDown={e => {
+                if (e.key === 'Enter') commitProductNameEdit();
+                if (e.key === 'Escape') setEditingProductName(false);
+              }}
+              placeholder="제품명"
+              className="pn-in"
+            />
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Pencil size={14} strokeWidth={2} aria-hidden="true" />}
+              label={item.product_name ?? '제품명'}
+              aria-label={item.product_name ? `${item.name} 제품명 고치기` : `${item.name} 제품명 넣기`}
+              onClick={startProductNameEdit}
+            />
+          )}
+        </span>
+      )}
+    </span>
+  );
+
+  return (
+    <Row
+      as="li"
       ref={reorderMode ? combinedRef : rowRef}
       id={`item-${item.id}`}
       style={dragStyle}
-      className={`relative flex items-center gap-1 pl-3 pr-7 py-0.5 min-h-[54px] ${ROW_COLORS[status]} transition-all hover:brightness-95 ${highlighted ? 'ring-2 ring-inset ring-pink-400 animate-pulse' : ''}`}
-    >
-      {status !== 'ok' && (
-        <span aria-hidden="true" className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r ${BAR_COLORS[status]}`} />
-      )}
-      {reorderMode && (
-        <span
-          className="w-7 h-11 flex items-center justify-center text-gray-300 cursor-grab active:cursor-grabbing touch-none shrink-0"
-          {...dragHandleProps}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <circle cx="5" cy="4" r="1.5"/><circle cx="11" cy="4" r="1.5"/>
-            <circle cx="5" cy="8" r="1.5"/><circle cx="11" cy="8" r="1.5"/>
-            <circle cx="5" cy="12" r="1.5"/><circle cx="11" cy="12" r="1.5"/>
-          </svg>
+      data-flash={highlighted ? '' : undefined}
+      density="balanced"
+      align="center"
+      labelLines={2}
+      label={item.name}
+      description={description}
+      startContent={reorderMode ? (
+        <span className="drag" aria-label={`${item.name} 끌어서 옮기기`} {...dragHandleProps}>
+          <GripVertical size={18} strokeWidth={2} aria-hidden="true" />
         </span>
-      )}
-
-      {/* 품목명 + 최소·단위·유통기한 */}
-      <div className="flex-1 min-w-0 pl-1">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-[15px] font-semibold text-gray-800 truncate">{item.name}</span>
-
-          {/* 가격비교 버튼 (product_name 있을 때) */}
-          {item.product_name && (
-            <button
-              onClick={() => setShowPriceModal(true)}
-              title="가격 비교"
-              aria-label="가격 비교"
-              className="text-pink-400 hover:text-pink-600 transition-colors shrink-0"
-            >
-              <ShoppingCart className="w-4 h-4" />
-            </button>
+      ) : undefined}
+      endContent={
+        <span className="cells">
+          {/* 창은 줄(li) 안에 둔다 — 목록 형제로 두면 다음 줄 찾기(엔터·탭)가 창을 집는다 */}
+          {item.product_name && showPriceModal && (
+            <PriceCompareModal
+              open={showPriceModal}
+              itemName={item.name}
+              productName={item.product_name}
+              onClose={() => setShowPriceModal(false)}
+            />
           )}
-
-          {/* 제품 상세명 편집 — 모바일에서는 숨김 */}
-          {canEdit && (
-            editingProductName ? (
-              <input
-                autoFocus
-                type="text"
-                value={productNameInput}
-                onChange={e => setProductNameInput(e.target.value)}
-                onBlur={commitProductNameEdit}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') commitProductNameEdit();
-                  if (e.key === 'Escape') setEditingProductName(false);
-                }}
-                placeholder="상세 제품명 입력..."
-                className="text-xs border border-pink-300 rounded px-2 py-0.5 outline-none focus:ring-1 focus:ring-pink-400 w-40"
-              />
-            ) : (
-              <button
-                onClick={startProductNameEdit}
-                title={item.product_name ? '제품명 수정' : '제품명 추가'}
-                className="hidden sm:inline-flex items-center gap-0.5 text-xs text-gray-300 hover:text-pink-400 transition-colors whitespace-nowrap"
-              >
-                <Pencil className="w-3 h-3 shrink-0" />
-                {item.product_name ?? '제품명'}
-              </button>
-            )
+          {showExpiryModal && (
+            <ExpiryModal
+              open
+              itemName={item.name}
+              currentExpiry={item.expiry_date ?? null}
+              onClose={() => setShowExpiryModal(false)}
+              onSave={(expiry) => onExpiryChange(item.id, expiry)}
+            />
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-1 text-[11px] text-gray-400 mt-0.5">
-          {minEditMode && canEdit ? (
-            <label className="flex items-center gap-1">
-              최소
-              <input
-                key={`${item.id}-min`}
-                type="text"
-                defaultValue={item.min_qty}
-                onBlur={e => {
-                  const val = e.target.value.trim();
-                  if (val && val !== item.min_qty) onMinQtyChange?.(item.id, val);
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') e.currentTarget.blur();
-                  if (e.key === 'Escape') { e.currentTarget.value = item.min_qty; e.currentTarget.blur(); }
-                }}
-                className="w-12 text-center text-xs border border-pink-300 rounded-md outline-none focus:ring-1 focus:ring-pink-400 py-0.5"
-              />
-            </label>
-          ) : (
-            <span className="whitespace-nowrap">최소 {item.min_qty} · {unit}</span>
+          {/* 매장 — 44px 스테퍼 */}
+          <StockCell
+            ref={stockRef}
+            value={item.stock}
+            field="stock"
+            itemId={item.id}
+            name={item.name}
+            save={cell('stock')}
+            canEdit={canEdit}
+            unit={unit}
+            onStockChange={onStockChange}
+            onStockStep={onStockStep}
+            onEnterKey={() => pantryRef.current?.startEditing()}
+            onTabKey={() => pantryRef.current?.startEditing()}
+          />
+          {/* 팬트리 */}
+          <StockCell
+            ref={pantryRef}
+            value={item.pantry_stock ?? 0}
+            field="pantry_stock"
+            itemId={item.id}
+            name={item.name}
+            save={cell('pantry_stock')}
+            canEdit={canEdit}
+            compact
+            onStockChange={onStockChange}
+            onEnterKey={() => officeRef.current?.startEditing()}
+            onTabKey={() => officeRef.current?.startEditing()}
+          />
+          {/* 사무실 */}
+          <StockCell
+            ref={officeRef}
+            value={item.office_stock ?? 0}
+            field="office_stock"
+            itemId={item.id}
+            name={item.name}
+            save={cell('office_stock')}
+            canEdit={canEdit}
+            compact
+            onStockChange={onStockChange}
+            onEnterKey={goToNextRowStock}
+            onTabKey={goToNextRowStock}
+          />
+          {canEdit && deleteMode && (
+            <span className="c-del">
+              <IconButton variant="destructive" size="lg" icon={<Trash2 size={18} strokeWidth={2} aria-hidden="true" />} label={`${item.name} 삭제`} onClick={() => onDelete(item.id)} />
+            </span>
           )}
-          {showExpiry && (
-            canEdit ? (
-              <button
-                onClick={() => setShowExpiryModal(true)}
-                className="text-gray-400 hover:text-pink-500 hover:underline underline-offset-2 transition-colors whitespace-nowrap"
-                title="유통기한 수정"
-              >
-                · {item.expiry_date ?? '+ 유통기한'}
-              </button>
-            ) : (
-              <span className="whitespace-nowrap">· {item.expiry_date ?? '-'}</span>
-            )
-          )}
-        </div>
-      </div>
-
-      {/* 매장 — 44px 스테퍼 */}
-      <div className="w-[132px] shrink-0 flex justify-center">
-        <StockCell
-          ref={stockRef}
-          value={item.stock}
-          field="stock"
-          itemId={item.id}
-          colorClass={STOCK_COLORS[status]}
-          canEdit={canEdit}
-          unit={unit}
-          onStockChange={onStockChange}
-          onStockStep={onStockStep}
-          onEnterKey={() => pantryRef.current?.startEditing()}
-          onTabKey={() => pantryRef.current?.startEditing()}
-        />
-      </div>
-
-      {/* 팬트리 */}
-      <div className="w-11 shrink-0 flex justify-center">
-        <StockCell
-          ref={pantryRef}
-          value={item.pantry_stock ?? 0}
-          field="pantry_stock"
-          itemId={item.id}
-          colorClass="text-gray-600 font-medium"
-          canEdit={canEdit}
-          compact
-          onStockChange={onStockChange}
-          onEnterKey={() => officeRef.current?.startEditing()}
-          onTabKey={() => officeRef.current?.startEditing()}
-        />
-      </div>
-
-      {/* 사무실 */}
-      <div className="w-11 shrink-0 flex justify-center">
-        <StockCell
-          ref={officeRef}
-          value={item.office_stock ?? 0}
-          field="office_stock"
-          itemId={item.id}
-          colorClass="text-gray-600 font-medium"
-          canEdit={canEdit}
-          compact
-          onStockChange={onStockChange}
-          onEnterKey={goToNextRowStock}
-          onTabKey={goToNextRowStock}
-        />
-      </div>
-
-      {canEdit && deleteMode && (
-        <button
-          onClick={() => onDelete(item.id)}
-          className="w-12 h-11 shrink-0 text-xs font-medium text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-        >
-          삭제
-        </button>
-      )}
-    </div>
-    </>
+        </span>
+      }
+    />
   );
 });
 

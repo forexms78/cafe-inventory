@@ -1,7 +1,12 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { DateInput } from '@astryxdesign/core/DateInput';
+import { Button } from '@astryxdesign/core/Button';
+import './modals.css';
+
+type DateValue = React.ComponentProps<typeof DateInput>['value'];
 
 interface Props {
   open: boolean;
@@ -37,37 +42,27 @@ export default function ExpiryModal({ open, itemName, currentExpiry, onClose, on
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm border-pink-100">
-        <DialogHeader>
-          <DialogTitle className="text-pink-700">유통기한 수정</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-gray-500 -mt-1">{itemName}</p>
-        <div className="space-y-4 pt-2">
-          <input
-            type="date"
-            value={value}
-            onChange={e => setValue(e.target.value)}
-            className="w-full border border-pink-200 rounded-md px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-400"
-          />
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1 border-pink-200 text-pink-400 hover:bg-pink-50"
-              onClick={() => { onSave(null); onClose(); }}
-            >
-              삭제
-            </Button>
-            <Button
-              className="flex-1 bg-pink-500 hover:bg-pink-600 text-white"
-              onClick={handleSave}
-              disabled={!value}
-            >
-              저장
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
+    <Dialog isOpen={open} onOpenChange={o => { if (!o) onClose(); }} width={340}>
+      <Layout
+        header={<DialogHeader title="유통기한 고치기" subtitle={itemName} onOpenChange={o => { if (!o) onClose(); }} />}
+        content={
+          <LayoutContent>
+            <div className="dlg-body">
+              <DateInput
+                label="유통기한"
+                isLabelHidden
+                size="lg"
+                value={(value || undefined) as DateValue}
+                onChange={v => setValue(v ?? '')}
+              />
+              <div className="dlg-foot">
+                <Button variant="secondary" size="lg" label="지우기" onClick={() => { onSave(null); onClose(); }} />
+                <Button variant="primary" size="lg" label="저장" onClick={handleSave} isDisabled={!value} />
+              </div>
+            </div>
+          </LayoutContent>
+        }
+      />
     </Dialog>
   );
 }

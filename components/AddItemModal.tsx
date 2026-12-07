@@ -1,8 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Button } from '@astryxdesign/core/Button';
+import './modals.css';
 import { Category, CATEGORIES, Unit, UNITS } from '@/types';
 
 interface Props {
@@ -13,14 +15,6 @@ interface Props {
 }
 
 const HAS_EXPIRY: Category[] = ['오믈렛 및 마카롱', '도쿄롤', '케익'];
-
-const UNIT_DESC: Record<Unit, string> = {
-  '개': '낱개',
-  '박스': '박스',
-  '봉': '봉지',
-  '병': '병',
-  '%': '잔여량',
-};
 
 export default function AddItemModal({ open, initialCategory, onClose, onAdd }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<Category>(initialCategory);
@@ -59,115 +53,78 @@ export default function AddItemModal({ open, initialCategory, onClose, onAdd }: 
     onClose();
   };
 
+  const unitLabel = isPercent ? '%' : selectedUnit;
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm border-pink-100">
-        <DialogHeader>
-          <DialogTitle className="text-pink-700">품목 추가</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 pt-2">
+    <Dialog isOpen={open} onOpenChange={o => { if (!o) onClose(); }} width={380}>
+      <Layout
+        header={<DialogHeader title="품목 추가" onOpenChange={o => { if (!o) onClose(); }} />}
+        content={
+          <LayoutContent>
+            <div className="dlg-body">
+              <div role="group" aria-labelledby="add-cat">
+                <p className="dlg-lbl" id="add-cat">카테고리</p>
+                <div className="dlg-grp">
+                  {CATEGORIES.map(cat => (
+                    <Button key={cat} size="lg" variant={selectedCategory === cat ? 'primary' : 'secondary'} label={cat}
+                      aria-pressed={selectedCategory === cat} onClick={() => setSelectedCategory(cat)} />
+                  ))}
+                </div>
+              </div>
 
-          {/* 카테고리 */}
-          <div>
-            <p className="text-xs text-pink-400 mb-2 font-medium">카테고리</p>
-            <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.map(cat => (
-                <button key={cat} onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
-                    selectedCategory === cat
-                      ? 'bg-pink-500 text-white border-pink-500'
-                      : 'bg-white text-pink-500 border-pink-200 hover:bg-pink-50'
-                  }`}>
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
+              <div role="group" aria-labelledby="add-unit">
+                <p className="dlg-lbl" id="add-unit">단위</p>
+                <div className="dlg-unit">
+                  {UNITS.map(u => (
+                    <Button key={u} size="lg" variant={selectedUnit === u ? 'primary' : 'secondary'} label={u}
+                      aria-pressed={selectedUnit === u} onClick={() => setSelectedUnit(u)} />
+                  ))}
+                </div>
+              </div>
 
-          {/* 단위 */}
-          <div>
-            <p className="text-xs text-pink-400 mb-2 font-medium">단위</p>
-            <div className="flex gap-2">
-              {UNITS.map(u => (
-                <button key={u} onClick={() => setSelectedUnit(u)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors border ${
-                    selectedUnit === u
-                      ? 'bg-pink-500 text-white border-pink-500'
-                      : 'bg-white text-gray-600 border-gray-200 hover:border-pink-200 hover:bg-pink-50'
-                  }`}>
-                  <div>{u}</div>
-                  <div className={`text-xs mt-0.5 ${selectedUnit === u ? 'text-pink-100' : 'text-gray-400'}`}>
-                    {UNIT_DESC[u]}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 품목명 */}
-          <div>
-            <p className="text-xs text-pink-400 mb-1.5 font-medium">품목명</p>
-            <Input
-              placeholder="예) 바닐라 파우더"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAdd()}
-              className="border-pink-200 focus:border-pink-400"
-              autoFocus
-            />
-          </div>
-
-          {/* 최소 수량 + 초기 재고 */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className="text-xs text-pink-400 mb-1.5 font-medium">
-                최소 수량{isPercent ? ' (%)' : ` (${selectedUnit})`}
-              </p>
-              <Input
-                placeholder={isPercent ? '예) 30' : '예) 2'}
-                value={minQty}
-                onChange={e => setMinQty(e.target.value)}
-                className="border-pink-200 focus:border-pink-400"
+              <TextInput
+                label="품목명"
+                size="lg"
+                placeholder="예) 바닐라 파우더"
+                value={name}
+                onChange={setName}
+                onEnter={handleAdd}
+                hasAutoFocus
               />
-            </div>
-            <div>
-              <p className="text-xs text-pink-400 mb-1.5 font-medium">
-                초기 재고{isPercent ? ' (%)' : ` (${selectedUnit})`}
-              </p>
-              <Input
-                type="number"
-                min={0}
-                max={isPercent ? 100 : undefined}
-                placeholder={isPercent ? '0~100' : '0'}
-                value={initialStock}
-                onChange={e => setInitialStock(e.target.value)}
-                className="border-pink-200 focus:border-pink-400"
-              />
-            </div>
-          </div>
 
-          {/* 유통기한 */}
-          {hasExpiry && (
-            <div>
-              <p className="text-xs text-pink-400 mb-1.5 font-medium">유통기한</p>
-              <Input
-                placeholder="예) 260801"
-                value={expiry}
-                onChange={e => setExpiry(e.target.value)}
-                className="border-pink-200 focus:border-pink-400"
-              />
-            </div>
-          )}
+              <div className="dlg-row2">
+                <TextInput
+                  label={`최소 수량 (${unitLabel})`}
+                  size="lg"
+                  inputMode="numeric"
+                  placeholder={isPercent ? '예) 30' : '예) 2'}
+                  value={minQty}
+                  onChange={setMinQty}
+                />
+                <TextInput
+                  label={`초기 재고 (${unitLabel})`}
+                  size="lg"
+                  inputMode="numeric"
+                  placeholder={isPercent ? '0~100' : '0'}
+                  value={initialStock}
+                  onChange={setInitialStock}
+                />
+              </div>
 
-          <Button
-            className="w-full bg-pink-500 hover:bg-pink-600 text-white rounded-xl h-11"
-            onClick={handleAdd}
-            disabled={!name.trim()}
-          >
-            {selectedCategory} 추가
-          </Button>
-        </div>
-      </DialogContent>
+              {hasExpiry && (
+                <TextInput
+                  label="유통기한"
+                  size="lg"
+                  placeholder="예) 260801"
+                  value={expiry}
+                  onChange={setExpiry}
+                />
+              )}
+
+              <Button variant="primary" size="lg" width="100%" label={`${selectedCategory} 추가`} onClick={handleAdd} isDisabled={!name.trim()} />
+            </div>
+          </LayoutContent>
+        }
+      />
     </Dialog>
   );
 }

@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Button } from '@astryxdesign/core/Button';
+import './modals.css';
 import { saveSession } from '@/lib/auth';
 import { CafeUser } from '@/types';
 import { useTheme } from './ThemeProvider';
@@ -14,7 +16,7 @@ interface Props {
 }
 
 export default function LoginModal({ open, onSuccess, onClose }: Props) {
-  const { theme } = useTheme();
+  const { ch } = useTheme();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -36,40 +38,33 @@ export default function LoginModal({ open, onSuccess, onClose }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm border-pink-100">
-        {theme === 'usagi' && (
-          <div className="flex justify-center pt-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/themes/usagi-main.webp"
-              alt="우사기"
-              className="w-24 h-24 rounded-2xl object-contain bg-white border-2 border-[#f3d2da] shadow-sm"
-            />
-          </div>
-        )}
-        <DialogHeader>
-          <DialogTitle className="text-center text-pink-700">비밀번호 입력</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 pt-2">
-          <Input
-            type="password"
-            placeholder="비밀번호를 입력하세요"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleLogin()}
-            className="border-pink-200 focus:border-pink-400 focus:ring-pink-300"
-          />
-          {error && <p className="text-red-500 text-sm text-center">{error}</p>}
-          <Button
-            onClick={handleLogin}
-            disabled={loading}
-            className="w-full bg-pink-500 hover:bg-pink-600 text-white"
-          >
-            {loading ? '확인 중...' : '로그인'}
-          </Button>
-        </div>
-      </DialogContent>
+    <Dialog isOpen={open} onOpenChange={o => { if (!o) onClose(); }} width={340}>
+      <Layout
+        header={<DialogHeader title="비밀번호 입력" onOpenChange={o => { if (!o) onClose(); }} />}
+        content={
+          <LayoutContent>
+            <div className="dlg-body">
+              {ch && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="dlg-char" src={ch.img} alt="" width={88} height={88} />
+              )}
+              <TextInput
+                label="비밀번호"
+                isLabelHidden
+                type="password"
+                size="lg"
+                placeholder="비밀번호"
+                value={password}
+                onChange={setPassword}
+                onEnter={handleLogin}
+                status={error ? { type: 'error', message: error } : undefined}
+                autoComplete="current-password"
+              />
+              <Button variant="primary" size="lg" width="100%" label="로그인" onClick={handleLogin} isLoading={loading} isDisabled={loading} />
+            </div>
+          </LayoutContent>
+        }
+      />
     </Dialog>
   );
 }

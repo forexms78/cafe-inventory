@@ -3,26 +3,23 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { Item, Category, Unit, CafeUser, CATEGORIES } from '@/types';
 import { getSession } from '@/lib/auth';
-import { Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
+import { Button } from '@astryxdesign/core/Button';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { List } from '@astryxdesign/core/List';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import CategoryTabs from '@/components/CategoryTabs';
 import LowStockBanner from '@/components/LowStockBanner';
-import ItemRow from '@/components/ItemRow';
+import ItemRow, { type CellSave } from '@/components/ItemRow';
 import SortableItemRow from '@/components/SortableItemRow';
 import AddItemModal from '@/components/AddItemModal';
 import { useTheme } from '@/components/ThemeProvider';
+import { CharacterCard, Logo } from '@/components/CharacterCard';
+import { ToastChar } from '@/components/CafeToaster';
 import ExplosionOverlay from '@/components/ExplosionOverlay';
 import { playExplosionSound } from '@/lib/sounds';
 import { fireExplosion } from '@/lib/explosion';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-} from '@/components/ui/dialog';
 import {
   DndContext,
   closestCenter,
@@ -33,6 +30,7 @@ import {
   DragEndEvent,
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
+import './stock.css';
 
 const CATEGORY_OFFSETS: Record<Category, number> = {
   '파우더': 0,
@@ -45,12 +43,13 @@ const CATEGORY_OFFSETS: Record<Category, number> = {
 };
 
 export default function Home() {
-  const { theme } = useTheme();
+  const { ch, cheer } = useTheme();
   const [items, setItems] = useState<Item[]>([]);
   const [activeCategory, setActiveCategory] = useState<Category>('파우더');
   const [user, setUser] = useState<CafeUser | null>(null);
   const [showAddItem, setShowAddItem] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [reorderMode, setReorderMode] = useState(false);
   const [reorderItems, setReorderItems] = useState<Item[]>([]);
@@ -80,7 +79,24 @@ export default function Home() {
   const writeSeqRef = useRef(0);
   const resetPromiseRef = useRef<Promise<boolean> | null>(null);
   const lastSavedRef = useRef<Map<string, Item>>(new Map()); // 칸별 마지막 서버 응답 행 — 실행취소 증감 계산용
+  // 숫자 칸 표시(저장 중·저장됨·실패, +N) — saveStock 이 결과만 적는다. 저장 흐름에는 쓰지 않는다
+  const [cellSave, setCellSave] = useState<Record<string, CellSave>>({});
+  const cellTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const undoGenRef = useRef<Map<string, number>>(new Map()); // 칸별 실행취소 세대 — 바뀌면 앞선 응답은 기록·토스트를 건너뛴다
+
+  // 칸 표시 바꾸기. base(+N 기준)는 표시가 남아 있는 동안 처음 값을 유지한다. 저장됨·실패는 잠시 뒤 지운다
+  const markCell = (key: string, st: CellSave['st'] | null, base = 0) => {
+    clearTimeout(cellTimersRef.current.get(key));
+    setCellSave(prev => {
+      const next = { ...prev };
+      if (st) next[key] = { st, base: prev[key]?.base ?? base };
+      else delete next[key];
+      return next;
+    });
+    if (st === 'saved' || st === 'fail') {
+      cellTimersRef.current.set(key, setTimeout(() => markCell(key, null), st === 'saved' ? 2500 : 5000));
+    }
+  };
 
   const fetchItems = useCallback(async () => {
     const seq = writeSeqRef.current;
@@ -93,7 +109,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    fetchItems();
+    fetchItems().catch(() => setLoadError(true));
     const session = getSession();
     if (session) setUser(session);
   }, [fetchItems]);
@@ -281,8 +297,10 @@ export default function Home() {
 
     const logKey = `${id}-${field}`;
     const gen = undoGenRef.current.get(logKey) ?? 0;
+    markCell(logKey, 'saving', before);
     const { saved, last } = await queueStockPatch(logKey, { id, ...body });
     if (saved === undefined) {
+      markCell(logKey, 'fail');
       // 초기화 실패 — runReset 은 매장 칸만 되돌리므로 팬트리·사무실은 여기서 되돌린다
       if (field !== 'stock') {
         setStockValue(id, field, cur => cur - change);
@@ -293,12 +311,16 @@ export default function Home() {
 
     if (!saved) {
       setStockValue(id, field, cur => cur - change);
+      markCell(logKey, 'fail');
       toast.error('저장 실패. 다시 시도해주세요.');
       return;
     }
     // 뒤에 더 보낼 요청이 없을 때만 서버 값으로 맞춘다 — 연타 중엔 화면 값을 유지
     if (last) setStockValue(id, field, () => saved[field] ?? 0);
     if ((undoGenRef.current.get(logKey) ?? 0) !== gen) return; // 그사이 실행취소됨 — 기록·토스트 없음
+    // 이 칸의 마지막 응답이면 '저장됨' — 캐릭터가 뛰고 알림 앞머리에 같은 말버릇
+    const say = last ? cheer() : null;
+    if (last) markCell(logKey, 'saved');
 
     const oldValue = saved.prev?.[field] ?? before;
     const newValue = saved[field] ?? 0;
@@ -355,6 +377,8 @@ export default function Home() {
     toast(`${itemName} ${fieldLabel} ${originalOldValue} → ${newValue}`, {
       id: toastId,
       duration: TOAST_DURATION,
+      // key 를 바꿔 새로 그린다 — 같은 알림이 고쳐질 때 앞 말버릇이 남지 않게
+      icon: say ? <ToastChar key={Date.now()} say={say} /> : undefined,
       action: {
         label: '실행취소',
         onClick: () => {
@@ -362,6 +386,7 @@ export default function Home() {
           toastDismissTimersRef.current.delete(toastId);
           undoGenRef.current.set(logKey, (undoGenRef.current.get(logKey) ?? 0) + 1);
           setStockValue(id, field, () => originalOldValue);
+          markCell(logKey, null);
           // 증감으로 되돌린다 — 차례가 왔을 때의 마지막 서버 값 기준이라 다른 기기가 넣은 증감은 남는다
           queueStockPatch(logKey, () => ({
             id, field, delta: originalOldValue - (lastSavedRef.current.get(logKey)?.[field] ?? newValue),
@@ -577,7 +602,7 @@ export default function Home() {
   return (
     <>
       {explosionPhase === 'stress' && (
-        <div className="fixed inset-0 z-[9999] bg-gray-950 flex flex-col items-center justify-center select-none">
+        <div className="fixed inset-0 z-[9999] bg-neutral-950 flex flex-col items-center justify-center select-none">
           <style>{`
             @keyframes stress-pop {
               0%   { transform: scale(0.2) rotate(-8deg); opacity: 0; }
@@ -595,7 +620,7 @@ export default function Home() {
             }
           `}</style>
           <p
-            className="text-pink-400 text-5xl font-bold text-center leading-tight"
+            className="text-rose-400 text-5xl font-bold text-center leading-tight"
             style={{ fontFamily: 'var(--font-jua)', animation: 'stress-pop 0.55s cubic-bezier(0.34,1.56,0.64,1) forwards' }}
           >
             아가님<br/>스트레스 뿌셔!
@@ -608,7 +633,7 @@ export default function Home() {
           </p>
           <button
             onClick={handleStartRebuilding}
-            className="mt-10 px-8 py-4 rounded-2xl text-lg font-bold text-gray-900 bg-amber-400 hover:bg-amber-300 active:scale-95 transition-all"
+            className="mt-10 px-8 py-4 rounded-2xl text-lg font-bold text-neutral-900 bg-amber-400 hover:bg-amber-300 active:scale-95 transition-all"
             style={{ fontFamily: 'var(--font-jua)', animation: 'stress-btn 0.4s ease-out 0.7s both' }}
           >
             재건축하기
@@ -617,7 +642,7 @@ export default function Home() {
       )}
       <ExplosionOverlay visible={explosionPhase === 'rebuilding'} progress={rebuildProgress} />
     <main
-      className="max-w-4xl mx-auto px-4 py-6 w-full"
+      className="view"
       style={{
         // opacity는 건드리지 않음 — 카드는 cloneNode 후 개별 visibility:hidden으로 처리
         // stress/rebuilding 단계에서는 그 화면이 z-index로 전체를 덮음
@@ -627,227 +652,176 @@ export default function Home() {
       }}
     >
 
-      {/* 헤더 */}
-      <div data-explodable className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          {theme === 'usagi' && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/themes/usagi-main.webp"
-              alt="우사기"
-              width={64}
-              height={64}
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-contain bg-white border-2 border-[#f3d2da] shadow-sm shrink-0 animate-[usagi-bounce_2.4s_ease-in-out_infinite]"
-            />
-          )}
-          <div>
-            <h1>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/dessert39-logo.svg"
-                alt="DESSERT39 재고관리"
-                width={270}
-                height={73}
-                className="brand-logo h-7 w-auto"
-              />
-            </h1>
-            <p className="text-xs text-pink-300 mt-1">재고관리 · 신사역점</p>
-          </div>
-          {(user?.role === 'owner' || user?.role === 'developer') && (
-            <button
-              onClick={handleExplode}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-orange-500 border border-orange-200 rounded-full bg-white hover:bg-orange-50 active:bg-orange-100 transition-colors mt-1"
-            >
-              폭파
-            </button>
-          )}
-        </div>
-        {user && (
-          <button
-            onClick={() => setShowAddItem(true)}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-pink-500 text-white shadow-sm hover:bg-pink-600 active:scale-95 transition-all"
-            aria-label="품목 추가"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
-        )}
+      {/* 머리 — 캐릭터 테마면 캐릭터 카드. 넓은 화면은 '재고' 제목, 폰은 로고 */}
+      <div data-explodable>
+        <CharacterCard
+          end={user ? (
+            <span className="hd-end">
+              {(user.role === 'owner' || user.role === 'developer') && (
+                <Button variant="secondary" size="md" label="폭파" onClick={handleExplode} />
+              )}
+              <span className="wide-only">
+                <Button variant="primary" size="lg" icon={<Plus size={18} strokeWidth={2} aria-hidden="true" />} label="품목 추가" onClick={() => setShowAddItem(true)} />
+              </span>
+              <span className="narrow-only">
+                <IconButton variant="primary" size="lg" icon={<Plus size={20} strokeWidth={2} aria-hidden="true" />} label="품목 추가" onClick={() => setShowAddItem(true)} />
+              </span>
+            </span>
+          ) : undefined}
+        >
+          <h1 className="hd-t wide-only">재고</h1>
+          <h1 className="logo narrow-only"><Logo alt="DESSERT39 재고관리" /></h1>
+          <p className="hd-sub">재고관리 · 신사역점</p>
+        </CharacterCard>
       </div>
 
       {/* 검색 */}
-      <div data-explodable ref={searchRef} className="relative mb-4">
-        <input
-          type="text"
-          placeholder="품목 검색..."
+      <div data-explodable ref={searchRef} className="srch">
+        <TextInput
+          label="품목 검색"
+          isLabelHidden
+          placeholder="품목 검색"
+          size="lg"
+          startIcon={<Search size={18} strokeWidth={2} aria-hidden="true" />}
+          hasClear
           value={searchQuery}
-          onChange={e => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+          onChange={v => { setSearchQuery(v); setSearchOpen(true); }}
           onFocus={() => setSearchOpen(true)}
-          className="w-full border border-pink-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-400 placeholder-pink-200"
         />
-        {searchOpen && searchResults.length > 0 && (
-          <div className="absolute top-full mt-1 w-full bg-white border border-pink-100 rounded-xl shadow-lg z-50 overflow-hidden">
-            {searchResults.map(item => (
-              <button
-                key={item.id}
-                onClick={() => handleSearchSelect(item)}
-                className="w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-pink-50 transition-colors text-left"
-              >
-                <span className="font-medium text-gray-800">{item.name}</span>
-                <span className="text-xs text-pink-400 bg-pink-50 px-2 py-0.5 rounded-full">{item.category}</span>
+        {searchOpen && searchQuery.trim().length > 0 && (
+          <div className="pop" role="group" aria-label="검색 결과">
+            {searchResults.length === 0 ? (
+              <div className="pop-empty">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {ch && <img src={ch.img} alt="" width={36} height={36} />}
+                <span>찾는 품목이 없어요</span>
+              </div>
+            ) : searchResults.map(item => (
+              <button key={item.id} type="button" className="pop-row" onClick={() => handleSearchSelect(item)}>
+                <span className="pop-n">{item.name}</span>
+                <span className="pop-c">{item.category}</span>
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* 부족·주의 요약 스트립 — 칩 탭 시 해당 행으로 스크롤·하이라이트 */}
+      {/* 부족·주의 줄 — 품목을 누르면 그 줄로 가서 잠깐 칠한다 */}
       <div data-explodable>
-        <LowStockBanner items={items} loading={loading} onSelect={handleSearchSelect} />
+        <LowStockBanner items={items} loading={loading} failed={loadError} onSelect={handleSearchSelect} />
       </div>
 
       {/* 카테고리 탭 */}
       <div data-explodable><CategoryTabs active={activeCategory} onChange={setActiveCategory} /></div>
 
-      {/* 활성 모드 표시 + 종료 (드로어 제거로 여기서 끔) */}
+      {/* 켜진 모드 끝내기 */}
       {(minEditMode || deleteMode) && (
-        <div className="flex flex-wrap gap-2 mb-3">
-          {minEditMode && (
-            <button
-              onClick={() => setMinEditMode(false)}
-              className="h-11 px-4 rounded-full bg-pink-100 text-pink-700 text-xs font-semibold hover:bg-pink-200 transition-colors"
-            >
-              최소수량 수정 중 · 완료
-            </button>
-          )}
-          {deleteMode && (
-            <button
-              onClick={() => setDeleteMode(false)}
-              className="h-11 px-4 rounded-full bg-red-100 text-red-600 text-xs font-semibold hover:bg-red-200 transition-colors"
-            >
-              삭제 모드 켜짐 · 끄기
-            </button>
-          )}
+        <div className="modes">
+          {minEditMode && <Button variant="secondary" size="lg" label="최소수량 수정 끝내기" onClick={() => setMinEditMode(false)} />}
+          {deleteMode && <Button variant="secondary" size="lg" label="삭제 끝내기" onClick={() => setDeleteMode(false)} />}
         </div>
       )}
 
-      {/* 재고 테이블 */}
-      <div data-explodable className="bg-white rounded-2xl shadow-sm border border-pink-100 overflow-hidden mb-8">
+      {/* 재고 표 */}
+      <section data-explodable className="tbl" aria-label={`${activeCategory} 재고`}>
         {loading ? (
-          <div className="py-16 text-center text-pink-300 text-sm">불러오는 중...</div>
+          loadError ? (
+            <div className="tbl-err" role="alert">
+              <p>재고를 불러오지 못했어요</p>
+              <Button variant="secondary" size="lg" label="다시 불러오기" onClick={() => { setLoadError(false); fetchItems().catch(() => setLoadError(true)); }} />
+            </div>
+          ) : (
+            <p className="tbl-msg" role="status">불러오는 중</p>
+          )
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            {/* 리스트 헤더 — 행과 동일한 폭 배열 */}
-            <div className="flex items-center gap-1 pl-3 pr-7 py-2 bg-pink-50/70 border-b border-pink-100 text-[11px] font-bold text-gray-400 tracking-wide">
-              {reorderMode && <span className="w-7 shrink-0" />}
-              <span className="flex-1 min-w-0 pl-1">품목</span>
-              <span className="w-[132px] shrink-0 text-center">매장</span>
-              <span className="w-11 shrink-0 text-center">팬트리</span>
-              <span className="w-11 shrink-0 text-center">사무실</span>
-              {user && !reorderMode && deleteMode && <span className="w-12 shrink-0" />}
+            {/* 칸 이름 — 줄과 같은 폭 배열 */}
+            <div className="colhd" aria-hidden="true">
+              {reorderMode && <span className="drag" />}
+              <span className="c-name">품목</span>
+              <span className="c-step">매장</span>
+              <span className="c-n">팬트리</span>
+              <span className="c-n">사무실</span>
+              {user && !reorderMode && deleteMode && <span className="c-del" />}
             </div>
             <SortableContext items={sortedItems.map(i => i.id)} strategy={verticalListSortingStrategy}>
-              <div className="divide-y divide-pink-50">
-                {sortedItems.length === 0 ? (
-                  <div className="py-12 text-center text-pink-200 text-sm">품목이 없습니다</div>
-                ) : reorderMode ? (
-                  sortedItems.map(item => (
-                    <SortableItemRow
-                      key={item.id}
-                      item={item}
-                      user={user}
-                      showExpiry={showExpiry}
-                      onStockChange={handleStockChange}
-                      onStockStep={handleStockStep}
-                      onProductNameChange={handleProductNameChange}
-                      onExpiryChange={handleExpiryChange}
-                      onDelete={handleDelete}
-                    />
-                  ))
-                ) : (
-                  sortedItems.map(item => (
-                    <ItemRow
-                      key={item.id}
-                      item={item}
-                      user={user}
-                      showExpiry={showExpiry}
-                      highlighted={highlightedId === item.id}
-                      minEditMode={minEditMode}
-                      deleteMode={deleteMode}
-                      onStockChange={handleStockChange}
-                      onStockStep={handleStockStep}
-                      onProductNameChange={handleProductNameChange}
-                      onExpiryChange={handleExpiryChange}
-                      onMinQtyChange={handleMinQtyChange}
-                      onDelete={handleDelete}
-                    />
-                  ))
-                )}
-              </div>
+              {sortedItems.length === 0 ? (
+                <div className="empty">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {ch && <img src={ch.img} alt="" width={120} height={120} />}
+                  <b>품목이 없어요</b>
+                </div>
+              ) : (
+                <List hasDividers density="balanced" edge="flush">
+                  {reorderMode ? (
+                    sortedItems.map(item => (
+                      <SortableItemRow
+                        key={item.id}
+                        item={item}
+                        user={user}
+                        showExpiry={showExpiry}
+                        saveState={cellSave}
+                        onStockChange={handleStockChange}
+                        onStockStep={handleStockStep}
+                        onProductNameChange={handleProductNameChange}
+                        onExpiryChange={handleExpiryChange}
+                        onDelete={handleDelete}
+                      />
+                    ))
+                  ) : (
+                    sortedItems.map(item => (
+                      <ItemRow
+                        key={item.id}
+                        item={item}
+                        user={user}
+                        showExpiry={showExpiry}
+                        highlighted={highlightedId === item.id}
+                        minEditMode={minEditMode}
+                        deleteMode={deleteMode}
+                        saveState={cellSave}
+                        onStockChange={handleStockChange}
+                        onStockStep={handleStockStep}
+                        onProductNameChange={handleProductNameChange}
+                        onExpiryChange={handleExpiryChange}
+                        onMinQtyChange={handleMinQtyChange}
+                        onDelete={handleDelete}
+                      />
+                    ))
+                  )}
+                </List>
+              )}
             </SortableContext>
           </DndContext>
         )}
         {reorderMode && (
-          <div className="p-4 border-t border-pink-50">
-            <Button size="sm" onClick={handleReorderSave}
-              className="w-full bg-pink-500 hover:bg-pink-600 text-white">
-              위치변경 저장
-            </Button>
+          <div className="tbl-foot">
+            <Button variant="primary" size="lg" width="100%" label="위치변경 저장" clickAction={handleReorderSave} />
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 카테고리 인덱스 레일 — 기존 탭 상태 재사용 점프 (시안 C) */}
+      {/* 오른쪽 카테고리 바로가기(폰) — 탭 상태를 그대로 쓴다 */}
       {!reorderMode && (
-        <nav
-          aria-label="카테고리 바로가기"
-          data-explodable
-          className="fixed right-0 top-1/2 -translate-y-1/2 z-30 w-11 py-1 flex flex-col items-center lg:hidden"
-        >
-          {/* 시각 폭 32px 필, 터치 판정은 버튼 44px */}
-          <span aria-hidden className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-8 rounded-full bg-white border border-pink-100 shadow-md" />
+        <nav className="rail" aria-label="카테고리 바로가기" data-explodable>
           {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              aria-label={cat}
-              aria-current={activeCategory === cat}
-              className="relative w-11 h-11 flex items-center justify-center"
-            >
-              <span
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors ${
-                  activeCategory === cat ? 'bg-[var(--brand)] text-white' : 'text-gray-400'
-                }`}
-              >
-                {cat[0]}
-              </span>
+            <button key={cat} type="button" aria-label={cat} aria-current={activeCategory === cat || undefined} onClick={() => setActiveCategory(cat)}>
+              <span>{cat[0]}</span>
             </button>
           ))}
         </nav>
       )}
 
-      {/* 전체 초기화 확인 다이얼로그 */}
-      <Dialog open={showResetConfirm} onOpenChange={setShowResetConfirm}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>전체 카운터 재고 초기화</DialogTitle>
-            <DialogDescription>
-              모든 카테고리의 카운터 재고를 0으로 초기화합니다.
-              실행 후 15초 안에 실행취소할 수 있습니다.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" size="sm" />}>
-              취소
-            </DialogClose>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => { handleResetAll(); setShowResetConfirm(false); }}
-            >
-              초기화
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* 전체 초기화 확인 */}
+      <AlertDialog
+        isOpen={showResetConfirm}
+        onOpenChange={setShowResetConfirm}
+        title="전체 카운터 재고 초기화"
+        description="모든 카테고리의 카운터 재고를 0으로 초기화합니다. 실행 후 15초 안에 실행취소할 수 있습니다."
+        cancelLabel="취소"
+        actionLabel="초기화"
+        actionVariant="destructive"
+        onAction={() => { handleResetAll(); setShowResetConfirm(false); }}
+      />
 
       {/* 모달들 */}
       <AddItemModal open={showAddItem} initialCategory={activeCategory}

@@ -1,0 +1,11 @@
+/* 창(Dialog) 안쪽 공통 — 색은 Astryx 토큰만 */
+.dlg-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
+.dlg-char { align-self: center; width: 88px; height: 88px; object-fit: contain; }
+.dlg-grp { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.dlg-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dlg-row2 > * { min-width: 0; }
+.dlg-lbl { margin: 0 0 8px; font-size: var(--text-supporting-size); font-weight: 600; color: var(--color-text-secondary); }
+.dlg-unit { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.dlg-foot { display: flex; gap: 8px; }
+.dlg-foot > * { flex: 1; min-width: 0; }
+.dlg-links { display: flex; flex-direction: column; gap: 8px; }

@@ -1,0 +1,33 @@
+/* 현황·기록 화면 조각 — 시안 app2.css 의 .sum .cnt .more .log-v. 색은 Astryx 토큰만 */
+.sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.sum > div { min-width: 0; padding: 12px; border-radius: var(--radius-container); background: var(--color-background-muted); }
+.sum .k { margin: 0; font-size: var(--text-supporting-size); color: var(--color-text-secondary); }
+.sum .n { margin: 4px 0 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sum .bad { color: var(--color-text-error); }
+.sum .warn { color: var(--color-text-warning); }
+.cnt { font-weight: 400; margin-left: 6px; }
+.log-v { align-self: center; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); white-space: nowrap; }
+.log-v b { color: var(--color-text-primary); }
+.log-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.log-chips { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+.log-chips::-webkit-scrollbar { display: none; }
+.log-chip { flex-shrink: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-element); background: transparent; color: var(--color-text-secondary); font: 500 var(--text-supporting-size)/1 var(--font-family-body); cursor: pointer; }
+.log-chip[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); border-color: transparent; font-weight: 700; }
+.log-chip:focus-visible, .log-ctl:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+.log-ctl { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-surface); color: var(--color-text-primary); font: 400 var(--text-body-size)/1 var(--font-family-body); }
+.log-ctl::placeholder { color: var(--color-text-secondary); }
+.log-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 16px; }
+@media (min-width: 700px) { .log-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.log-sum .n { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-up { color: var(--color-text-success); }
+.log-dn { color: var(--color-text-error); }
+.tl { margin-bottom: 16px; padding: 12px 12px 4px; border-radius: var(--radius-container); background: var(--color-background-muted); }
+.tl-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tl-hd b { min-width: 0; }
+.tl-x { flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: var(--radius-element); background: transparent; color: var(--color-icon-secondary); cursor: pointer; display: grid; place-items: center; }
+.tl-x:focus-visible { outline: 2px solid var(--focus-outline-color); }
+.tl-list { max-height: 256px; overflow-y: auto; }
+.log-del { width: 44px; height: 44px; border: 0; border-radius: var(--radius-element); background: transparent; color: var(--color-icon-secondary); cursor: pointer; display: grid; place-items: center; }
+.log-del:focus-visible { outline: 2px solid var(--focus-outline-color); }
+.log-load { padding: 56px 16px; text-align: center; color: var(--color-text-secondary); }
+.log-err { color: var(--color-text-error); }

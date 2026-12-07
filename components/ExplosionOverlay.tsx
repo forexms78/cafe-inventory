@@ -35,7 +35,7 @@ export default function ExplosionOverlay({ progress, visible }: Props) {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-gray-900 flex flex-col items-center justify-center gap-8 select-none">
+    <div className="fixed inset-0 z-[9999] bg-neutral-900 flex flex-col items-center justify-center gap-8 select-none">
 
       {/* 크레인 SVG */}
       <svg width="120" height="100" viewBox="0 0 120 100" fill="none" className="opacity-90">
@@ -60,16 +60,16 @@ export default function ExplosionOverlay({ progress, visible }: Props) {
       {/* 타이틀 */}
       <div className="text-center">
         <p className="text-amber-400 text-3xl font-bold tracking-wide mb-1">재건설합니다</p>
-        <p className="text-gray-400 text-sm">{MESSAGES[msgIndex]}{dots}</p>
+        <p className="text-neutral-400 text-sm">{MESSAGES[msgIndex]}{dots}</p>
       </div>
 
       {/* 프로그레스 바 */}
       <div className="w-72">
-        <div className="flex justify-between text-xs text-gray-500 mb-2">
+        <div className="flex justify-between text-xs text-neutral-500 mb-2">
           <span>공사 진행률</span>
           <span className="text-amber-400 font-bold">{Math.floor(progress)}%</span>
         </div>
-        <div className="h-4 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+        <div className="h-4 bg-neutral-800 rounded-full overflow-hidden border border-neutral-700">
           <div
             className="h-full rounded-full transition-all duration-200"
             style={{
@@ -81,7 +81,7 @@ export default function ExplosionOverlay({ progress, visible }: Props) {
       </div>
 
       {/* 하단 경고 텍스트 */}
-      <p className="text-gray-600 text-xs">⚠ 공사 중 접근 금지</p>
+      <p className="text-neutral-500 text-xs">공사 중 접근 금지</p>
     </div>
   );
 }

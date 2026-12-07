@@ -1,8 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Button } from '@astryxdesign/core/Button';
+import './modals.css';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 
 interface Props {
   open: boolean;
@@ -34,46 +37,35 @@ export default function ChangePasswordModal({ open, onClose }: Props) {
     }
   };
 
+  const ok = msg.includes('변경');
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm border-pink-100">
-        <DialogHeader>
-          <DialogTitle className="text-pink-700">비밀번호 변경</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 pt-2">
-          <div className="flex gap-2">
-            {(['owner', 'manager'] as const).map(r => (
-              <button
-                key={r}
-                onClick={() => setTarget(r)}
-                className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-colors ${
-                  target === r
-                    ? 'bg-pink-500 text-white border-pink-500'
-                    : 'bg-white text-pink-600 border-pink-200 hover:bg-pink-50'
-                }`}
-              >
-                {r === 'owner' ? '오너' : '매니저'}
-              </button>
-            ))}
-          </div>
-          <Input
-            type="password"
-            placeholder="새 비밀번호"
-            value={newPw}
-            onChange={e => setNewPw(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleChange()}
-            className="border-pink-200 focus:border-pink-400"
-          />
-          {msg && <p className={`text-sm text-center ${msg.includes('변경') ? 'text-emerald-600' : 'text-red-500'}`}>{msg}</p>}
-          <Button
-            className="w-full bg-pink-500 hover:bg-pink-600 text-white rounded-xl h-11"
-            onClick={handleChange}
-            disabled={loading}
-          >
-            {loading ? '변경 중...' : '변경'}
-          </Button>
-        </div>
-      </DialogContent>
+    <Dialog isOpen={open} onOpenChange={o => { if (!o) onClose(); }} width={340}>
+      <Layout
+        header={<DialogHeader title="비밀번호 바꾸기" onOpenChange={o => { if (!o) onClose(); }} />}
+        content={
+          <LayoutContent>
+            <div className="dlg-body">
+              <SegmentedControl label="바꿀 계정" value={target} onChange={v => setTarget(v as 'owner' | 'manager')} layout="fill" size="lg">
+                <SegmentedControlItem value="owner" label="오너" />
+                <SegmentedControlItem value="manager" label="매니저" />
+              </SegmentedControl>
+              <TextInput
+                label="새 비밀번호"
+                isLabelHidden
+                type="password"
+                size="lg"
+                placeholder="새 비밀번호"
+                value={newPw}
+                onChange={setNewPw}
+                onEnter={handleChange}
+                autoComplete="new-password"
+                status={msg ? { type: ok ? 'success' : 'error', message: msg } : undefined}
+              />
+              <Button variant="primary" size="lg" width="100%" label="변경" onClick={handleChange} isLoading={loading} isDisabled={loading} />
+            </div>
+          </LayoutContent>
+        }
+      />
     </Dialog>
   );
 }

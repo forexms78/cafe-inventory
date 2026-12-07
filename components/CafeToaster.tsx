@@ -31,14 +31,16 @@ export function CafeToaster() {
         position="bottom-center"
         offset={{ bottom: 'var(--cf-toast-bottom)' }}
         mobileOffset={{ bottom: 'var(--cf-toast-bottom)', left: 12, right: 12 }}
+        closeButton
         icons={{ success: <ToastChar />, error: <></> }}
         toastOptions={{
           unstyled: true,
+          closeButtonAriaLabel: '알림 닫기',
           classNames: {
             toast: 'cf-toast',
             icon: 'cf-toast-i',
             content: 'cf-toast-c',
-            title: 'cf-toast-t',
+            closeButton: 'cf-toast-x',
             description: 'cf-toast-d',
             actionButton: 'cf-toast-act',
             cancelButton: 'cf-toast-act',
