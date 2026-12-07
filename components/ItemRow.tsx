@@ -18,6 +18,7 @@ interface Props {
   dragStyle?: React.CSSProperties;
   dragRef?: (el: HTMLDivElement | null) => void;
   onStockChange: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', value: number) => void;
+  onStockStep: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', delta: number) => void;
   onProductNameChange: (id: string, name: string | null) => void;
   onExpiryChange: (id: string, expiry: string | null) => void;
   onMinQtyChange?: (id: string, minQty: string) => void;
@@ -59,18 +60,23 @@ const StockCell = forwardRef<StockCellRef, {
   unit?: Unit;
   compact?: boolean;
   onStockChange: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', value: number) => void;
+  onStockStep?: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', delta: number) => void;
   onEnterKey?: () => void;
   onTabKey?: () => void;
-}>(function StockCell({ value, field, itemId, colorClass, canEdit, unit, compact, onStockChange, onEnterKey, onTabKey }, ref) {
+}>(function StockCell({ value, field, itemId, colorClass, canEdit, unit, compact, onStockChange, onStockStep, onEnterKey, onTabKey }, ref) {
   const isPercent = unit === '%';
   const maxVal = isPercent ? 100 : Infinity;
   const [editing, setEditing] = useState(false);
   const [inputVal, setInputVal] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | ReturnType<typeof setTimeout> | null>(null);
+  const delayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const repeatedRef = useRef(false);
   const valueRef = useRef(value);
+  const stepRef = useRef(onStockStep);
 
   useEffect(() => { valueRef.current = value; }, [value]);
+  useEffect(() => { stepRef.current = onStockStep; }); // 반복 중에도 최신 함수로 저장
 
   useImperativeHandle(ref, () => ({
     startEditing: () => {
@@ -98,24 +104,50 @@ const StockCell = forwardRef<StockCellRef, {
   }, [inputVal, itemId, field, onStockChange, maxVal]);
 
   const stopLongPress = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    if (delayRef.current) clearTimeout(delayRef.current);
+    if (repeatRef.current) clearInterval(repeatRef.current);
+    delayRef.current = null;
+    repeatRef.current = null;
   }, []);
 
-  const startLongPress = useCallback((delta: number) => {
-    // 400ms 딜레이 후 빠른 반복 시작
-    const timeout = setTimeout(() => {
-      intervalRef.current = setInterval(() => {
+  useEffect(() => stopLongPress, [stopLongPress]); // unmount 시 반복 정리
+
+  // 400ms 딜레이 후 150ms 반복. 끝(0·최대)에 닿으면 멈춘다 — 단추가 disabled 되면 떼는 이벤트가 안 올 수 있다
+  const startLongPress = (e: React.PointerEvent, delta: number) => {
+    if (e.button !== 0) return;
+    stopLongPress();
+    repeatedRef.current = false;
+    delayRef.current = setTimeout(() => {
+      repeatRef.current = setInterval(() => {
         const next = Math.min(maxVal, Math.max(0, valueRef.current + delta));
+        if (next === valueRef.current) return stopLongPress();
+        repeatedRef.current = true;
         playClickSound(delta > 0 ? 'plus' : 'minus');
-        onStockChange(itemId, field, next);
+        stepRef.current?.(itemId, field, delta);
       }, 150);
     }, 400);
-    // timeout도 정리할 수 있게 intervalRef에 저장 (약식 처리)
-    intervalRef.current = timeout;
-  }, [itemId, field, onStockChange, maxVal]);
+  };
+
+  // 길게 눌러 이미 올렸으면 손 뗄 때 오는 click 은 무시(키보드 click 은 detail 0)
+  const handleStep = (e: React.MouseEvent, delta: number) => {
+    if (repeatedRef.current && e.detail !== 0) {
+      repeatedRef.current = false;
+      return;
+    }
+    playClickSound(delta > 0 ? 'plus' : 'minus');
+    onStockStep?.(itemId, field, delta);
+  };
+
+  // 터치·마우스 공용 포인터 이벤트 — 스크롤로 바뀌면 pointercancel 로 멈춘다
+  const pressHandlers = (delta: number) => ({
+    onPointerDown: (e: React.PointerEvent) => startLongPress(e, delta),
+    onPointerUp: stopLongPress,
+    onPointerLeave: stopLongPress,
+    onPointerCancel: stopLongPress,
+    // 메뉴만 막고 멈추지 않는다 — 터치 길게 누르기도 contextmenu 를 내서, 멈추면 반복이 죽는다
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onClick: (e: React.MouseEvent) => handleStep(e, delta),
+  });
 
   if (!canEdit) return <span className={`text-sm tabular-nums ${colorClass}`}>{displayValue}</span>;
 
@@ -153,12 +185,7 @@ const StockCell = forwardRef<StockCellRef, {
   return (
     <div className="flex items-center justify-center gap-0.5">
       <button
-        onClick={() => { playClickSound('minus'); onStockChange(itemId, field, Math.max(0, value - 1)); }}
-        onMouseDown={() => startLongPress(-1)}
-        onMouseUp={stopLongPress}
-        onMouseLeave={stopLongPress}
-        onTouchStart={() => startLongPress(-1)}
-        onTouchEnd={stopLongPress}
+        {...pressHandlers(-1)}
         disabled={value <= 0}
         aria-label="감소"
         className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none"
@@ -176,12 +203,7 @@ const StockCell = forwardRef<StockCellRef, {
         </button>
       )}
       <button
-        onClick={() => { playClickSound('plus'); onStockChange(itemId, field, Math.min(maxVal, value + 1)); }}
-        onMouseDown={() => startLongPress(1)}
-        onMouseUp={stopLongPress}
-        onMouseLeave={stopLongPress}
-        onTouchStart={() => startLongPress(1)}
-        onTouchEnd={stopLongPress}
+        {...pressHandlers(1)}
         disabled={value >= maxVal}
         aria-label="증가"
         className="w-11 h-11 rounded-xl bg-white border-[1.5px] border-gray-200 text-gray-800 hover:bg-pink-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center shrink-0 select-none"
@@ -193,7 +215,7 @@ const StockCell = forwardRef<StockCellRef, {
 });
 
 const ItemRow = forwardRef<ItemRowRef, Props>(function ItemRow(
-  { item, user, showExpiry, highlighted, reorderMode, minEditMode, deleteMode, dragHandleProps, dragStyle, dragRef, onStockChange, onProductNameChange, onExpiryChange, onMinQtyChange, onDelete },
+  { item, user, showExpiry, highlighted, reorderMode, minEditMode, deleteMode, dragHandleProps, dragStyle, dragRef, onStockChange, onStockStep, onProductNameChange, onExpiryChange, onMinQtyChange, onDelete },
   ref
 ) {
   const status = getStockStatus(item);
@@ -371,6 +393,7 @@ const ItemRow = forwardRef<ItemRowRef, Props>(function ItemRow(
           canEdit={canEdit}
           unit={unit}
           onStockChange={onStockChange}
+          onStockStep={onStockStep}
           onEnterKey={() => pantryRef.current?.startEditing()}
           onTabKey={() => pantryRef.current?.startEditing()}
         />

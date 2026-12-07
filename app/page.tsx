@@ -74,10 +74,18 @@ export default function Home() {
     logId: string | null;
   }>>(new Map());
   const toastDismissTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // 재고 저장 상태 — 품목·칸별 직렬 큐, 진행 중 저장 수, 저장 시작·끝마다 오르는 번호, 진행 중 초기화
+  const stockQueueRef = useRef<Map<string, Promise<unknown>>>(new Map());
+  const inflightRef = useRef(0);
+  const writeSeqRef = useRef(0);
+  const resetPromiseRef = useRef<Promise<boolean> | null>(null);
 
   const fetchItems = useCallback(async () => {
+    const seq = writeSeqRef.current;
     const res = await fetch('/api/items', { cache: 'no-store' });
     const data = await res.json();
+    // 저장 중·초기화 대기 중이거나 요청 뒤 저장이 오갔으면 낡은 값일 수 있어 버린다 — 다음 갱신이 맞춘다
+    if (inflightRef.current > 0 || undoTimerRef.current || seq !== writeSeqRef.current) return;
     setItems(Array.isArray(data) ? data : []);
     setLoading(false);
   }, []);
@@ -214,62 +222,83 @@ export default function Home() {
     setTimeout(() => setHighlightedId(null), 2500);
   };
 
-  const handleStockChange = async (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', value: number) => {
-    // 초기화 후 값을 입력하면 리셋 타이머를 즉시 확정 — 타이머가 나중에 입력값을 덮어쓰는 경쟁 조건 방지
+  type StockField = 'stock' | 'pantry_stock' | 'office_stock';
+  type SavedItem = Item & { prev?: Item };
+
+  // 같은 품목·칸의 저장은 앞 요청이 끝난 뒤 보낸다(순서 뒤바뀜 방지). 진행 중 초기화가 있으면 그 뒤에 보낸다.
+  // saved: 성공이면 서버 행, 실패면 null, 초기화 실패로 보내지 않았으면 undefined. last: 이 칸의 마지막 요청인지
+  const queueStockPatch = (key: string, body: object) => {
+    const reset = resetPromiseRef.current;
+    inflightRef.current++;
+    writeSeqRef.current++;
+    const run: Promise<{ saved: SavedItem | null | undefined; last: boolean }> =
+      (stockQueueRef.current.get(key) ?? Promise.resolve())
+        .then(async () => {
+          if (reset && !(await reset)) return undefined;
+          try {
+            const res = await fetch('/api/items', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            return res.ok ? (await res.json() as SavedItem) : null;
+          } catch {
+            return null;
+          }
+        })
+        .then(saved => {
+          inflightRef.current--;
+          writeSeqRef.current++;
+          const last = stockQueueRef.current.get(key) === run;
+          if (last) stockQueueRef.current.delete(key);
+          return { saved, last };
+        });
+    stockQueueRef.current.set(key, run);
+    return run;
+  };
+
+  const setStockValue = (id: string, field: StockField, value: (cur: number) => number) =>
+    setItems(current => current.map(i => i.id === id ? { ...i, [field]: value(i[field] ?? 0) } : i));
+
+  // 직접 입력은 절대값, +/− 단추는 증감(delta) — 둘 다 여기로 모인다
+  const saveStock = async (id: string, field: StockField, body: object, next: (cur: number) => number) => {
+    // 초기화 대기 중 첫 입력이면 초기화를 바로 보낸다 — 입력 저장은 queueStockPatch 가 초기화 뒤로 미룬다
     if (undoTimerRef.current) {
       clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = null;
-      resetSnapshotRef.current = [];
-      fetch('/api/items/reset', { method: 'POST' }).catch(() => {});
+      runReset(resetSnapshotRef.current);
     }
 
-    const prev = items.find(i => i.id === id)?.[field] ?? 0;
-    setItems(current => current.map(i => i.id === id ? { ...i, [field]: value } : i));
+    const item = items.find(i => i.id === id);
+    const before = item?.[field] ?? 0;
+    const change = next(before) - before;
+    setStockValue(id, field, next);
 
-    const patchItem = async (): Promise<Item | null> => {
-      const res = await fetch('/api/items', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, [field]: value }),
-      });
-      if (!res.ok) return null;
-      return res.json();
-    };
-
-    let saved = await patchItem();
+    const logKey = `${id}-${field}`;
+    const { saved, last } = await queueStockPatch(logKey, { id, ...body });
+    if (saved === undefined) return; // 초기화 실패 — 화면은 runReset 이 되돌렸다
 
     if (!saved) {
-      setItems(current => current.map(i => i.id === id ? { ...i, [field]: prev } : i));
+      setStockValue(id, field, cur => cur - change);
       toast.error('저장 실패. 다시 시도해주세요.');
       return;
     }
+    // 뒤에 더 보낼 요청이 없을 때만 서버 값으로 맞춘다 — 연타 중엔 화면 값을 유지
+    if (last) setStockValue(id, field, () => saved[field] ?? 0);
 
-    if (saved[field] !== value) {
-      // DB에 저장된 값이 의도한 값과 다름 → 1회 재시도
-      saved = await patchItem();
-      if (!saved || saved[field] !== value) {
-        // 재시도 후도 불일치 → DB 실제 값으로 UI 동기화 후 경고
-        const dbValue = saved ? saved[field] ?? prev : prev;
-        setItems(current => current.map(i => i.id === id ? { ...i, [field]: dbValue } : i));
-        toast.error('저장 오류가 발생했습니다. 새로고침 후 확인해주세요.');
-        return;
-      }
-    }
-
-    const itemName = items.find(i => i.id === id)?.name ?? id;
+    const oldValue = saved.prev?.[field] ?? before;
+    const newValue = saved[field] ?? 0;
+    const itemName = item?.name ?? id;
     const fieldLabel = field === 'stock' ? '매장' : field === 'pantry_stock' ? '팬트리' : '사무실';
-    const logKey = `${id}-${field}`;
-    const prevValue = prev as number;
 
     // 연속 변경 디바운스: 1.5초 내 동일 품목+필드 변경은 한 줄로 묶음
     let pending = logPendingRef.current.get(logKey);
-    const originalOldValue = pending ? pending.originalOldValue : prevValue;
+    const originalOldValue = pending ? pending.originalOldValue : oldValue;
 
     if (pending) {
       clearTimeout(pending.timer);
-      pending.latestNewValue = value;
+      pending.latestNewValue = newValue;
     } else {
-      pending = { originalOldValue: prevValue, latestNewValue: value, timer: null!, fired: false, logId: null };
+      pending = { originalOldValue: oldValue, latestNewValue: newValue, timer: null!, fired: false, logId: null };
       logPendingRef.current.set(logKey, pending);
     }
 
@@ -308,7 +337,7 @@ export default function Home() {
     }, TOAST_DURATION);
     toastDismissTimersRef.current.set(toastId, dismissTimer);
 
-    toast(`${itemName} ${fieldLabel} ${originalOldValue} → ${value}`, {
+    toast(`${itemName} ${fieldLabel} ${originalOldValue} → ${newValue}`, {
       id: toastId,
       duration: TOAST_DURATION,
       action: {
@@ -316,12 +345,16 @@ export default function Home() {
         onClick: () => {
           clearTimeout(toastDismissTimersRef.current.get(toastId));
           toastDismissTimersRef.current.delete(toastId);
-          setItems(current => current.map(i => i.id === id ? { ...i, [field]: originalOldValue } : i));
-          fetch('/api/items', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, [field]: originalOldValue }),
-          }).catch(() => {});
+          setStockValue(id, field, () => originalOldValue);
+          queueStockPatch(logKey, { id, [field]: originalOldValue }).then(({ saved: undone, last: undoLast }) => {
+            if (undone === undefined) return;
+            if (!undone) {
+              setStockValue(id, field, () => newValue);
+              toast.error('실행취소 저장 실패. 다시 시도해주세요.');
+            } else if (undoLast) {
+              setStockValue(id, field, () => undone[field] ?? 0);
+            }
+          });
           const cur = logPendingRef.current.get(logKey);
           if (cur && !cur.fired) {
             clearTimeout(cur.timer);
@@ -333,6 +366,14 @@ export default function Home() {
         },
       },
     });
+  };
+
+  const handleStockChange = (id: string, field: StockField, value: number) =>
+    saveStock(id, field, { [field]: value }, () => value);
+
+  const handleStockStep = (id: string, field: StockField, delta: number) => {
+    const max = items.find(i => i.id === id)?.unit === '%' ? 100 : Infinity;
+    return saveStock(id, field, { field, delta }, cur => Math.min(max, Math.max(0, cur + delta)));
   };
 
   const handleProductNameChange = async (id: string, name: string | null) => {
@@ -354,11 +395,12 @@ export default function Home() {
   };
 
   const handleDelete = async (id: string) => {
-    await fetch('/api/items', {
+    const res = await fetch('/api/items', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     });
+    if (res.ok) setItems(prev => prev.filter(i => i.id !== id)); // 아래 갱신이 버려져도 바로 보이게
     fetchItems();
   };
 
@@ -444,36 +486,48 @@ export default function Home() {
         },
       },
     });
-    undoTimerRef.current = setTimeout(async () => {
-      const res = await fetch('/api/items/reset', { method: 'POST' });
-      if (!res.ok) {
-        const snapshot = resetSnapshotRef.current;
-        setItems(prev => prev.map(i => {
-          const snap = snapshot.find(s => s.id === i.id);
-          return snap ? { ...i, stock: snap.stock } : i;
-        }));
-        toast.error('초기화 실패. 다시 시도해주세요.');
-      } else {
+    undoTimerRef.current = setTimeout(() => runReset(resetSnapshotRef.current), 15000);
+  };
+
+  // 서버 초기화 — 15초 타이머와 '대기 중 첫 입력' 두 경로가 모두 여기로. 끝나기 전 재고 저장은 이 뒤로 미뤄진다
+  const runReset = (snapshot: { id: string; stock: number }[]) => {
+    undoTimerRef.current = null;
+    resetSnapshotRef.current = [];
+    inflightRef.current++;
+    writeSeqRef.current++;
+    const done: Promise<boolean> = fetch('/api/items/reset', { method: 'POST' })
+      .then(res => res.ok, () => false)
+      .then(ok => {
+        inflightRef.current--;
+        writeSeqRef.current++;
+        if (resetPromiseRef.current === done) resetPromiseRef.current = null;
+        if (!ok) {
+          setItems(prev => prev.map(i => {
+            const snap = snapshot.find(s => s.id === i.id);
+            return snap ? { ...i, stock: snap.stock } : i;
+          }));
+          toast.error('초기화 실패. 다시 시도해주세요.');
+          return false;
+        }
         fetch('/api/logs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            timestamp: new Date().toISOString(),
             itemName: '전체 카운터 초기화',
             field: 'bulk_reset',
-            oldValue: resetSnapshotRef.current.filter(s => s.stock > 0).length,
+            oldValue: snapshot.filter(s => s.stock > 0).length,
             newValue: 0,
             user: user?.name ?? '비로그인',
           }),
         }).catch(() => {});
-      }
-      resetSnapshotRef.current = [];
-      undoTimerRef.current = null;
-    }, 15000);
+        return true;
+      });
+    resetPromiseRef.current = done;
+    return done;
   };
 
   const handleAdd = async (category: Category, name: string, unit: Unit, minQty: string, initialStock: number, expiryDate?: string) => {
-    await fetch('/api/items', {
+    const res = await fetch('/api/items', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -485,6 +539,11 @@ export default function Home() {
         expiry_date: expiryDate ?? null,
       }),
     });
+    // 저장 중이면 아래 갱신이 버려질 수 있어 응답 행을 바로 넣는다(sort_order 가 최대라 맨 뒤)
+    if (res.ok) {
+      const added: Item = await res.json();
+      setItems(prev => [...prev, added]);
+    }
     fetchItems();
   };
 
@@ -670,6 +729,7 @@ export default function Home() {
                       user={user}
                       showExpiry={showExpiry}
                       onStockChange={handleStockChange}
+                      onStockStep={handleStockStep}
                       onProductNameChange={handleProductNameChange}
                       onExpiryChange={handleExpiryChange}
                       onDelete={handleDelete}
@@ -686,6 +746,7 @@ export default function Home() {
                       minEditMode={minEditMode}
                       deleteMode={deleteMode}
                       onStockChange={handleStockChange}
+                      onStockStep={handleStockStep}
                       onProductNameChange={handleProductNameChange}
                       onExpiryChange={handleExpiryChange}
                       onMinQtyChange={handleMinQtyChange}

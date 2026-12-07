@@ -35,17 +35,36 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const STOCK_COLS = ['stock', 'pantry_stock', 'office_stock'];
+
+// body: { id, ...컬럼값 } 은 절대값 저장, { id, field, delta } 는 서버에서 원자적으로 증감(+/− 단추)
+// 응답: 바뀐 행 + prev(바뀌기 직전 행) — 기록의 old/new 를 서버 값으로 남기려고
 export async function PATCH(req: NextRequest) {
   const body = await req.json();
   const { id } = body;
-  const cols = COLS.filter(c => c in body);
   try {
-    const data = await getDb()
-      .prepare(`UPDATE items SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`)
-      .bind(...cols.map(c => body[c]), id)
-      .first<Item>();
+    const db = getDb();
+    let update;
+    if ('delta' in body) {
+      const { field, delta } = body;
+      if (!STOCK_COLS.includes(field) || !Number.isInteger(delta)) {
+        return NextResponse.json({ error: 'invalid delta' }, { status: 400 });
+      }
+      const next = `MAX(0, IFNULL(${field}, 0) + ?1)`;
+      update = db
+        .prepare(`UPDATE items SET ${field} = CASE WHEN unit = '%' THEN MIN(100, ${next}) ELSE ${next} END WHERE id = ?2 RETURNING *`)
+        .bind(delta, id);
+    } else {
+      const cols = COLS.filter(c => c in body);
+      update = db
+        .prepare(`UPDATE items SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`)
+        .bind(...cols.map(c => body[c]), id);
+    }
+    // batch 는 한 트랜잭션 — 읽기와 쓰기 사이에 다른 요청이 끼지 않는다
+    const [before, after] = (await db.batch([db.prepare('SELECT * FROM items WHERE id = ?').bind(id), update])) as { results: Item[] }[];
+    const data = after.results[0];
     if (!data) return NextResponse.json({ error: 'row not found' }, { status: 500 });
-    return NextResponse.json(data);
+    return NextResponse.json({ ...data, prev: before.results[0] });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

@@ -12,6 +12,7 @@ interface Props {
   minEditMode?: boolean;
   deleteMode?: boolean;
   onStockChange: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', value: number) => void;
+  onStockStep: (id: string, field: 'stock' | 'pantry_stock' | 'office_stock', delta: number) => void;
   onProductNameChange: (id: string, name: string | null) => void;
   onExpiryChange: (id: string, expiry: string | null) => void;
   onMinQtyChange?: (id: string, minQty: string) => void;
