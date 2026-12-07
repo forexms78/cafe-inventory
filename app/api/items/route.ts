@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
-import { requireUser } from '@/lib/session';
 import { Item } from '@/types';
 
 // 트러스트 바운더리: body 키를 그대로 컬럼에 쓰지 않고 화이트리스트로 제한
@@ -20,8 +19,6 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await requireUser();
-  if (user instanceof NextResponse) return user;
   const body = await req.json();
   try {
     const db = getDb();
@@ -39,8 +36,6 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const user = await requireUser();
-  if (user instanceof NextResponse) return user;
   const body = await req.json();
   const { id } = body;
   const cols = COLS.filter(c => c in body);
@@ -57,8 +52,6 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await requireUser();
-  if (user instanceof NextResponse) return user;
   const { id } = await req.json();
   try {
     await getDb().prepare('DELETE FROM items WHERE id = ?').bind(id).run();

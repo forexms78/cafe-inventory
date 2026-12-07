@@ -22,22 +22,17 @@ export default function LoginModal({ open, onSuccess, onClose }: Props) {
   const handleLogin = async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error); return; }
-      saveSession(data);
-      onSuccess(data);
-      setPassword('');
-    } catch {
-      setError('로그인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.');
-    } finally {
-      setLoading(false);
-    }
+    const res = await fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (!res.ok) { setError(data.error); return; }
+    saveSession(data);
+    onSuccess(data);
+    setPassword('');
   };
 
   return (

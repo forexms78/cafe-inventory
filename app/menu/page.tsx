@@ -6,7 +6,7 @@ import {
   Palette, KeyRound, LogOut, LogIn, ChevronRight,
 } from 'lucide-react';
 import { CafeUser } from '@/types';
-import { getSession, saveSession, clearSession, verifySession } from '@/lib/auth';
+import { getSession, saveSession, clearSession } from '@/lib/auth';
 import ThemeButton from '@/components/ThemeButton';
 import LoginModal from '@/components/LoginModal';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
@@ -62,7 +62,6 @@ export default function MenuPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(getSession());
     setReady(true);
-    verifySession().then(setUser);
   }, []);
 
   // 재고 화면 컨텍스트가 필요한 액션은 ?action= 으로 넘겨 재고 탭에서 이어서 실행
@@ -191,7 +190,7 @@ export default function MenuPage() {
             <MenuRow
               icon={LogOut}
               label="로그아웃"
-              onClick={() => { fetch('/api/auth', { method: 'DELETE' }).catch(() => {}); clearSession(); setUser(null); }}
+              onClick={() => { clearSession(); setUser(null); }}
               muted
             />
           </section>
