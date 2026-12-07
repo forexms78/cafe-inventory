@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
-import { getSession } from '@/lib/auth';
+import { getSession, verifySession, authFetch } from '@/lib/auth';
 import { Item } from '@/types';
 
 interface LogEntry {
@@ -105,6 +105,7 @@ export default function LogsPage() {
     const session = getSession();
     if (!session) { router.replace('/'); return; }
     setIsDeveloper(session.role === 'developer');
+    verifySession().then(u => { if (!u) router.replace('/?action=login'); });
 
     Promise.all([
       fetch('/api/logs?limit=1000').then(r => r.json()),
@@ -116,8 +117,8 @@ export default function LogsPage() {
   }, [router]);
 
   const handleDeleteLog = async (logId: string) => {
-    await fetch(`/api/logs?id=${logId}`, { method: 'DELETE' }).catch(() => {});
-    setLogs(prev => prev.filter(l => l.id !== logId));
+    const res = await authFetch(`/api/logs?id=${logId}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) setLogs(prev => prev.filter(l => l.id !== logId));
   };
 
   const categoryMap = useMemo(() => {

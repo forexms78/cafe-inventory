@@ -2,13 +2,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { Item, Category, Unit, CafeUser, CATEGORIES } from '@/types';
-import { getSession } from '@/lib/auth';
+import { getSession, verifySession, authFetch } from '@/lib/auth';
 import { Plus } from 'lucide-react';
 import CategoryTabs from '@/components/CategoryTabs';
 import LowStockBanner from '@/components/LowStockBanner';
 import ItemRow from '@/components/ItemRow';
 import SortableItemRow from '@/components/SortableItemRow';
 import AddItemModal from '@/components/AddItemModal';
+import LoginModal from '@/components/LoginModal';
 import { useTheme } from '@/components/ThemeProvider';
 import ExplosionOverlay from '@/components/ExplosionOverlay';
 import { playExplosionSound } from '@/lib/sounds';
@@ -50,6 +51,7 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState<Category>('파우더');
   const [user, setUser] = useState<CafeUser | null>(null);
   const [showAddItem, setShowAddItem] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [reorderMode, setReorderMode] = useState(false);
@@ -85,7 +87,11 @@ export default function Home() {
   useEffect(() => {
     fetchItems();
     const session = getSession();
-    if (session) setUser(session);
+    if (session) {
+      setUser(session);
+      // 서버 세션이 없으면(배포 직후·만료) 로그아웃하고 로그인 창을 띄운다
+      verifySession().then(u => { if (!u) { setUser(null); setShowLogin(true); } });
+    }
   }, [fetchItems]);
 
   // 30초마다 자동 갱신
@@ -142,12 +148,13 @@ export default function Home() {
     else if (action === 'delete') setDeleteMode(true);
     else if (action === 'reorder') handleReorderStart();
     else if (action === 'reset') setShowResetConfirm(true);
+    else if (action === 'login') setShowLogin(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
   const handleMinQtyChange = async (id: string, minQty: string) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, min_qty: minQty } : i));
-    await fetch('/api/items', {
+    await authFetch('/api/items', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, min_qty: minQty }),
@@ -172,7 +179,7 @@ export default function Home() {
       sort_order: offset + index,
     }));
     await Promise.all(updates.map(u =>
-      fetch('/api/items', {
+      authFetch('/api/items', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: u.id, sort_order: u.sort_order }),
@@ -220,14 +227,14 @@ export default function Home() {
       clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
       resetSnapshotRef.current = [];
-      fetch('/api/items/reset', { method: 'POST' }).catch(() => {});
+      authFetch('/api/items/reset', { method: 'POST' }).catch(() => {});
     }
 
     const prev = items.find(i => i.id === id)?.[field] ?? 0;
     setItems(current => current.map(i => i.id === id ? { ...i, [field]: value } : i));
 
     const patchItem = async (): Promise<Item | null> => {
-      const res = await fetch('/api/items', {
+      const res = await authFetch('/api/items', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, [field]: value }),
@@ -280,7 +287,7 @@ export default function Home() {
       entry.fired = true;
       logPendingRef.current.delete(logKey);
       try {
-        const res = await fetch('/api/logs', {
+        const res = await authFetch('/api/logs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -288,7 +295,6 @@ export default function Home() {
             field,
             oldValue: entry.originalOldValue,
             newValue: entry.latestNewValue,
-            user: user?.name ?? '비로그인',
           }),
         });
         const data = await res.json();
@@ -317,7 +323,7 @@ export default function Home() {
           clearTimeout(toastDismissTimersRef.current.get(toastId));
           toastDismissTimersRef.current.delete(toastId);
           setItems(current => current.map(i => i.id === id ? { ...i, [field]: originalOldValue } : i));
-          fetch('/api/items', {
+          authFetch('/api/items', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id, [field]: originalOldValue }),
@@ -327,7 +333,7 @@ export default function Home() {
             clearTimeout(cur.timer);
             logPendingRef.current.delete(logKey);
           } else if (capturedPending.logId) {
-            fetch(`/api/logs?id=${capturedPending.logId}`, { method: 'DELETE' }).catch(() => {});
+            authFetch(`/api/logs?id=${capturedPending.logId}`, { method: 'DELETE' }).catch(() => {});
           }
           toast.success('실행취소 완료', { duration: 2000 });
         },
@@ -337,7 +343,7 @@ export default function Home() {
 
   const handleProductNameChange = async (id: string, name: string | null) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, product_name: name } : i));
-    await fetch('/api/items', {
+    await authFetch('/api/items', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, product_name: name }),
@@ -346,7 +352,7 @@ export default function Home() {
 
   const handleExpiryChange = async (id: string, expiry: string | null) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, expiry_date: expiry } : i));
-    await fetch('/api/items', {
+    await authFetch('/api/items', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, expiry_date: expiry }),
@@ -354,7 +360,7 @@ export default function Home() {
   };
 
   const handleDelete = async (id: string) => {
-    await fetch('/api/items', {
+    await authFetch('/api/items', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
@@ -445,7 +451,7 @@ export default function Home() {
       },
     });
     undoTimerRef.current = setTimeout(async () => {
-      const res = await fetch('/api/items/reset', { method: 'POST' });
+      const res = await authFetch('/api/items/reset', { method: 'POST' });
       if (!res.ok) {
         const snapshot = resetSnapshotRef.current;
         setItems(prev => prev.map(i => {
@@ -454,7 +460,7 @@ export default function Home() {
         }));
         toast.error('초기화 실패. 다시 시도해주세요.');
       } else {
-        fetch('/api/logs', {
+        authFetch('/api/logs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -463,7 +469,6 @@ export default function Home() {
             field: 'bulk_reset',
             oldValue: resetSnapshotRef.current.filter(s => s.stock > 0).length,
             newValue: 0,
-            user: user?.name ?? '비로그인',
           }),
         }).catch(() => {});
       }
@@ -473,7 +478,7 @@ export default function Home() {
   };
 
   const handleAdd = async (category: Category, name: string, unit: Unit, minQty: string, initialStock: number, expiryDate?: string) => {
-    await fetch('/api/items', {
+    await authFetch('/api/items', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -764,6 +769,8 @@ export default function Home() {
       {/* 모달들 */}
       <AddItemModal open={showAddItem} initialCategory={activeCategory}
         onClose={() => setShowAddItem(false)} onAdd={handleAdd} />
+      <LoginModal open={showLogin} onSuccess={u => { setUser(u); setShowLogin(false); }}
+        onClose={() => setShowLogin(false)} />
     </main>
     </>
   );

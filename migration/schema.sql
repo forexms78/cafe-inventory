@@ -34,3 +34,7 @@ CREATE TABLE cafe_users (
   password_hash TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+-- 로그인 세션 (v2.15) — 쿠키 토큰 → 사용자. 운영 적용은 DROP 없이 아래 한 줄만.
+DROP TABLE IF EXISTS sessions;
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL);

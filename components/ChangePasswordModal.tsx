@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { authFetch } from '@/lib/auth';
 
 interface Props {
   open: boolean;
@@ -18,7 +19,7 @@ export default function ChangePasswordModal({ open, onClose }: Props) {
   const handleChange = async () => {
     if (!newPw.trim()) return;
     setLoading(true);
-    const res = await fetch('/api/auth/change-password', {
+    const res = await authFetch('/api/auth/change-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: target, newPassword: newPw }),
