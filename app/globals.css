@@ -1,15 +1,20 @@
+/* 층 순서 — Tailwind 보다 먼저(아래에 두면 순서가 뒤집힌다). lib/theme-css.ts 첫 줄과 같게 둔다.
+   astryx-base 는 base(preflight) 뒤·utilities 앞: Astryx 부품이 preflight 를 이기고 Tailwind 유틸은 Astryx 를 이긴다(seoa-erp 와 같은 구성). */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Astryx 미리 빌드한 CSS 만 쓴다(StyleX 빌드 설정 없음). reset.css 는 Tailwind preflight 와 겹쳐 뺐다 — seoa-erp 와 같음 */
+@import "@astryxdesign/core/astryx.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is([data-cafe-mode="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-family-heading);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -82,29 +87,28 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 
-  /* ---- V-C 프로덕티브 토큰 (기본 스킨) ----
-     테마 오버라이드는 이 토큰 치환만으로 성립한다. */
-  --bg: #ffffff;
-  --bg-sub: #f4f5f7;
-  --ink: #101215;
-  --ink-soft: #3a3f47;
-  --ink-muted: #69707b;
-  --ink-faint: #9aa1ab;
-  --line: #e7e9ed;
-  --line-strong: #d2d6dc;
-  --brand: #e8336e; /* 핑크 — 로고·활성 마커 한정 */
-  --danger: #d02318; /* 4.9:1 on --danger-bg (AA) — usagi 폴백 포함 */
-  --danger-bar: #f04438;
-  --danger-bg: #fef3f2;
-  --warn: #b54708;
-  --warn-bar: #f79009;
-  --warn-bg: #fffaeb;
-  --ok: #067647;
-  --ok-bar: #12b76a;
-  --ok-bg: #ecfdf3;
+  /* ---- 옛 화면용 토큰 — 아래 LEGACY 재매핑이 쓴다. 값은 Astryx 테마 토큰을 따라가 테마·밝기가 바뀌면 같이 바뀐다 ---- */
+  --bg: var(--color-background-body);
+  --bg-sub: var(--color-background-muted);
+  --ink: var(--color-text-primary);
+  --ink-soft: var(--color-text-primary);
+  --ink-muted: var(--color-text-secondary);
+  --ink-faint: var(--color-text-disabled);
+  --line: var(--color-border);
+  --line-strong: var(--color-border-emphasized);
+  --brand: var(--color-text-accent);
+  --danger: var(--color-text-error);
+  --danger-bar: var(--color-error);
+  --danger-bg: var(--color-error-muted);
+  --warn: var(--color-text-warning);
+  --warn-bar: var(--color-warning);
+  --warn-bg: var(--color-warning-muted);
+  --ok: var(--color-text-success);
+  --ok-bar: var(--color-success);
+  --ok-bg: var(--color-success-muted);
 }
 
-.dark {
+html[data-cafe-mode="dark"] {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -156,33 +160,13 @@
 }
 
 /* ============================================================
-   THEME: V-C 프로덕티브  (기본 스킨, data-theme="default"/미지정)
-   화이트 베이스 + 잉크 강대비 — 상태색(레드/앰버/그린)이 주인공,
-   핑크(--brand)는 로고·활성 마커에만.
-   기존 컴포넌트의 pink/gray 유틸리티를 토큰으로 재매핑한다 —
-   dark/usagi 블록은 속성 선택자라 특이성이 높아 그대로 우선한다.
+   LEGACY — 아직 Astryx 로 옮기지 않은 화면의 pink/gray 유틸을 테마 토큰으로 돌린다.
+   모든 화면이 옮겨지면 이 아래(.no-sb 앞까지)를 통째로 지운다.
    ============================================================ */
 
-body {
-  background-color: var(--bg);
-  color: var(--ink);
-}
-
-/* 기본·핑크·베이커리 스킨은 배경 패턴 제거 — dark/usagi만 기존 유지 */
-body > div[style*="bg-pattern"] {
-  display: none;
-}
-html[data-theme="dark"] body > div[style*="bg-pattern"],
-html[data-theme="usagi"] body > div[style*="bg-pattern"] {
-  display: block;
-}
-
-/* Jua는 pink/dark/usagi 헤딩 폰트 — 기본은 IBM Plex Sans KR */
-html[data-theme="pink"] .theme-jua,
-html[data-theme="dark"] .theme-jua,
-html[data-theme="usagi"] .theme-jua {
-  font-family: var(--font-jua);
-}
+.theme-jua { font-family: var(--font-family-heading); }
+.bg-white { background-color: var(--color-background-surface); }
+html[data-cafe-mode="dark"] .brand-logo { filter: invert(1); }
 
 /* --- 표면 --- */
 .bg-pink-50,
@@ -230,10 +214,6 @@ html[data-theme="usagi"] .theme-jua {
 .focus\:ring-pink-300:focus,
 .focus\:ring-pink-400:focus { --tw-ring-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .focus\:border-pink-400:focus { border-color: var(--ink); }
-/* 다크는 토큰 미재정의 방식이라 --ink 폴백(#101215)이 어두운 인풋 배경에 묻힘 — 포커스 표시 별도 지정 */
-html[data-theme="dark"] .focus\:border-pink-400:focus { border-color: #f472b6; }
-html[data-theme="dark"] .focus\:ring-pink-300:focus,
-html[data-theme="dark"] .focus\:ring-pink-400:focus { --tw-ring-color: rgba(244, 114, 182, 0.4); }
 
 /* --- 상태색: 부족 danger --- */
 .text-red-700, .text-red-600, .text-red-500 { color: var(--danger); }
@@ -260,492 +240,6 @@ html[data-theme="dark"] .focus\:ring-pink-400:focus { --tw-ring-color: rgba(244,
 .text-emerald-600, .text-emerald-500 { color: var(--ok); }
 .bg-emerald-50 { background-color: var(--ok-bg); }
 .border-emerald-200 { border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
-
-/* ============================================================
-   THEME: DARK  (data-theme="dark")
-   딥 네이비 + 핑크 포인트
-   ============================================================ */
-
-html[data-theme="dark"] body {
-  background-color: #0d0d18;
-  color: #e4e0ff;
-}
-
-/* 패턴 오버레이 어둡게 */
-html[data-theme="dark"] body > div[style*="bg-pattern"] {
-  opacity: 0.03;
-}
-
-/* === 배경색 === */
-html[data-theme="dark"] .bg-white {
-  background-color: #16162a;
-}
-
-html[data-theme="dark"] .bg-pink-50\/70 {
-  background-color: #1c1c34;
-}
-
-html[data-theme="dark"] .bg-pink-50 {
-  background-color: #1c1c34;
-}
-
-html[data-theme="dark"] .bg-pink-100 {
-  background-color: #252550;
-}
-
-html[data-theme="dark"] .bg-gray-100,
-html[data-theme="dark"] .bg-gray-50 {
-  background-color: #252550;
-}
-
-/* 메뉴 행 프레스 상태 — 기본 스킨 토큰(--bg-sub) 관통 방지 */
-html[data-theme="dark"] .active\:bg-pink-100:active {
-  background-color: #2e2e5e;
-}
-
-/* 주요 버튼 호버·보더 — 기본 스킨의 잉크 토큰 대신 핑크 유지 */
-html[data-theme="dark"] .hover\:bg-pink-600:hover {
-  background-color: #be185d;
-}
-
-html[data-theme="dark"] .border-pink-500 {
-  border-color: #db2777;
-}
-
-/* 행 상태 색상 */
-html[data-theme="dark"] .bg-red-50 {
-  background-color: #2a1218;
-}
-
-html[data-theme="dark"] .bg-yellow-50 {
-  background-color: #251e10;
-}
-
-/* === 텍스트 === */
-html[data-theme="dark"] .text-gray-800 {
-  color: #e4e0ff;
-}
-
-html[data-theme="dark"] .text-gray-700 {
-  color: #c8c4f0;
-}
-
-html[data-theme="dark"] .text-gray-400 {
-  color: #8880b8;
-}
-
-html[data-theme="dark"] .text-gray-300 {
-  color: #6660a0;
-}
-
-html[data-theme="dark"] .text-pink-700 {
-  color: #f4a0cc;
-}
-
-html[data-theme="dark"] .text-pink-600 {
-  color: #f472b6;
-}
-
-html[data-theme="dark"] .text-pink-500 {
-  color: #f472b6;
-}
-
-html[data-theme="dark"] .text-pink-400 {
-  color: #f4a0cc;
-}
-
-html[data-theme="dark"] .text-pink-300 {
-  color: #fbcfe8;
-}
-
-html[data-theme="dark"] .text-pink-200 {
-  color: #fce7f3;
-}
-
-/* === 보더 === */
-html[data-theme="dark"] .border-pink-100 {
-  border-color: rgba(244, 114, 182, 0.14);
-}
-
-html[data-theme="dark"] .border-pink-200 {
-  border-color: rgba(244, 114, 182, 0.2);
-}
-
-html[data-theme="dark"] .border-pink-50 {
-  border-color: rgba(244, 114, 182, 0.08);
-}
-
-/* row divider */
-html[data-theme="dark"] .divide-pink-50 > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgba(244, 114, 182, 0.08);
-}
-
-/* === 인풋 === */
-html[data-theme="dark"] input[type="text"],
-html[data-theme="dark"] input[type="password"],
-html[data-theme="dark"] input[type="number"],
-html[data-theme="dark"] input:not([type]) {
-  background-color: #1c1c34;
-  color: #e4e0ff;
-}
-
-html[data-theme="dark"] input::placeholder {
-  color: rgba(244, 114, 182, 0.3);
-}
-
-/* === 호버 상태 === */
-html[data-theme="dark"] .hover\:bg-pink-50:hover {
-  background-color: #252550;
-}
-
-html[data-theme="dark"] .hover\:bg-pink-100:hover {
-  background-color: #2e2e5e;
-}
-
-/* === 테마 버튼 자체 === */
-html[data-theme="dark"] .theme-button-wrap {
-  background-color: #16162a;
-  border-color: rgba(244, 114, 182, 0.2);
-}
-
-html[data-theme="dark"] .theme-button-wrap .bg-pink-100 {
-  background-color: #252550;
-}
-
-/* === 드로어 === */
-html[data-theme="dark"] .shadow-2xl {
-  box-shadow: -4px 0 32px rgba(0, 0, 0, 0.6);
-}
-
-/* === 브랜드 로고 — 고정 잉크(#2c2a29) SVG라 다크에선 반전 === */
-html[data-theme="dark"] .brand-logo {
-  filter: invert(1);
-}
-
-/* === 메뉴 버튼 (햄버거) === */
-html[data-theme="dark"] .bg-pink-400 {
-  background-color: #f472b6;
-}
-
-/* === 활성 탭 유지 (pink-500) — 다크에서도 핑크 유지 === */
-html[data-theme="dark"] .bg-pink-500 {
-  background-color: #db2777;
-}
-
-/* === 상태색 — 다크에서 명도 상향 (V-C DARK READY 스와치) === */
-html[data-theme="dark"] .text-red-700,
-html[data-theme="dark"] .text-red-600,
-html[data-theme="dark"] .text-red-500,
-html[data-theme="dark"] .text-red-400 {
-  color: #f97066;
-}
-
-html[data-theme="dark"] .text-yellow-600,
-html[data-theme="dark"] .text-yellow-700 {
-  color: #fdb022;
-}
-
-html[data-theme="dark"] .text-emerald-600 {
-  color: #32d583;
-}
-
-/* 요약 스트립 카운트 칩(잉크 채움) — 다크에서는 서피스 톤 */
-html[data-theme="dark"] .bg-gray-800 {
-  background-color: #252550;
-}
-
-html[data-theme="dark"] .bg-red-100 {
-  background-color: #2a1218;
-}
-
-html[data-theme="dark"] .bg-yellow-100 {
-  background-color: #251e10;
-}
-
-html[data-theme="dark"] .border-red-200 {
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-html[data-theme="dark"] .border-yellow-200 {
-  border-color: rgba(234, 179, 8, 0.3);
-}
-
-/* === 메뉴 드로어 / 모달 공통 === */
-
-/* danger 버튼 hover */
-html[data-theme="dark"] .hover\:bg-red-50:hover {
-  background-color: #2a1218;
-}
-
-html[data-theme="dark"] .active\:bg-red-100:active {
-  background-color: #3a1820;
-}
-
-/* 단위 버튼 비활성 텍스트/보더 */
-html[data-theme="dark"] .text-gray-600 {
-  color: #b0acd8;
-}
-
-html[data-theme="dark"] .border-gray-200 {
-  border-color: rgba(255, 255, 255, 0.12);
-}
-
-html[data-theme="dark"] .hover\:border-pink-200:hover {
-  border-color: rgba(244, 114, 182, 0.3);
-}
-
-/* === 재고 부족 알림 섹션 === */
-
-/* 카테고리 헤더 배경 (bg-pink-50/50) */
-html[data-theme="dark"] .bg-pink-50\/50 {
-  background-color: #1c1c34;
-}
-
-/* 위험 행 배경 (bg-red-50/40) */
-html[data-theme="dark"] .bg-red-50\/40 {
-  background-color: rgba(42, 18, 24, 0.8);
-}
-
-/* 경고 행 배경 (bg-yellow-50/40) */
-html[data-theme="dark"] .bg-yellow-50\/40 {
-  background-color: rgba(37, 30, 16, 0.8);
-}
-
-/* 위험 행 호버 (hover:bg-red-100/60) */
-html[data-theme="dark"] .hover\:bg-red-100\/60:hover {
-  background-color: rgba(58, 22, 30, 0.9);
-}
-
-/* 경고 행 호버 (hover:bg-yellow-100/60) */
-html[data-theme="dark"] .hover\:bg-yellow-100\/60:hover {
-  background-color: rgba(55, 44, 18, 0.9);
-}
-
-/* 정상 배지 */
-html[data-theme="dark"] .bg-emerald-50 {
-  background-color: #0d2318;
-}
-
-html[data-theme="dark"] .border-emerald-200 {
-  border-color: rgba(52, 211, 153, 0.25);
-}
-
-html[data-theme="dark"] .text-emerald-500 {
-  color: #34d399;
-}
-
-/* ============================================================
-   THEME: USAGI  (data-theme="usagi") — 치이카와 우사기
-   캐릭터 본체 색만 사용: 크림 옐로(몸) + 소프트 핑크(볼)
-   + 웜 차콜(윤곽선) + 크림 화이트(카드)
-   ※ 잼/토스트/잔디 등 배경·소품 색은 쓰지 않음
-   ============================================================ */
-
-html[data-theme="usagi"] body {
-  background-color: #fdf7e0;   /* 크림 옐로 — 몸색의 옅은 버전 */
-  color: #3f3a36;              /* 웜 차콜 — 캐릭터 윤곽선 */
-}
-
-/* 배경 워터마크 — layout의 .usagi-watermark div (흰 배경은 multiply로 녹임) */
-.usagi-watermark { display: none; }
-html[data-theme="usagi"] .usagi-watermark {
-  display: block;
-  position: fixed;
-  right: -28px;
-  bottom: -28px;
-  width: min(46vw, 340px);
-  height: min(46vw, 340px);
-  background: url('/themes/usagi-main.webp') no-repeat center bottom / contain;
-  mix-blend-mode: multiply;
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-/* 헤더 캐릭터 살짝 통통 튀는 모션 */
-@keyframes usagi-bounce {
-  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
-  50%      { transform: translateY(-4px) rotate(1.5deg); }
-}
-
-/* 타이틀 그라디언트 (볼 핑크) */
-html[data-theme="usagi"] .theme-title {
-  background: linear-gradient(135deg, #ee8faa 0%, #d96a8a 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* 활성 카테고리 탭/주요 버튼 — 볼 핑크 그라디언트.
-   밝은 핑크라 흰 글씨는 대비 부족 → 웜 차콜 글씨로 대비 확보(약 7:1) */
-html[data-theme="usagi"] .bg-pink-500 {
-  background: linear-gradient(135deg, #ec8aa6 0%, #e06b94 100%);
-  box-shadow: 0 2px 8px rgba(224, 107, 148, 0.32);
-  color: #43403c;
-}
-html[data-theme="usagi"] .hover\:bg-pink-600:hover {
-  background-color: #d85f8b;
-}
-
-/* 카드 그림자 — 부드러운 핑크 */
-html[data-theme="usagi"] .shadow-sm {
-  box-shadow: 0 4px 20px rgba(236, 130, 165, 0.12), 0 1px 4px rgba(0, 0, 0, 0.04);
-}
-
-/* === 배경색 (크림 베이스 + 핑크 포인트) === */
-html[data-theme="usagi"] .bg-white { background-color: #fffef8; }
-html[data-theme="usagi"] .bg-pink-50\/70 { background-color: #fdf5e3; }
-html[data-theme="usagi"] .bg-pink-50 { background-color: #fdf5e3; }
-html[data-theme="usagi"] .bg-pink-50\/50 { background-color: #fdf5e3; }
-html[data-theme="usagi"] .bg-pink-100 { background-color: #fbe4ec; }
-html[data-theme="usagi"] .bg-gray-100 { background-color: #f3ecdc; }
-html[data-theme="usagi"] .bg-gray-50 { background-color: #f6efdf; }
-html[data-theme="usagi"] .active\:bg-pink-100:active { background-color: #f7e6ee; }
-html[data-theme="usagi"] .border-pink-500 { border-color: #e06b94; }
-
-/* 배지/포인트 — 볼 핑크 */
-html[data-theme="usagi"] .bg-pink-200 { background-color: #f7cdda; }
-html[data-theme="usagi"] .bg-pink-400 { background-color: #f0a8bd; }
-
-/* === 텍스트 (웜 차콜 본문 + 핑크 강조) === */
-html[data-theme="usagi"] .text-gray-800 { color: #3f3a36; }
-html[data-theme="usagi"] .text-gray-700 { color: #514a44; }
-html[data-theme="usagi"] .text-gray-600 { color: #635a52; }
-html[data-theme="usagi"] .text-gray-400 { color: #9b8c7a; }
-html[data-theme="usagi"] .text-gray-300 { color: #c0b3a0; }
-
-html[data-theme="usagi"] .text-pink-700 { color: #d06088; }
-html[data-theme="usagi"] .text-pink-600 { color: #db6f93; }
-html[data-theme="usagi"] .text-pink-500 { color: #e285a3; }
-html[data-theme="usagi"] .text-pink-400 { color: #e7a9bc; }
-html[data-theme="usagi"] .text-pink-300 { color: #eeb6c8; }
-html[data-theme="usagi"] .text-pink-200 { color: #f3cdd9; }
-
-/* === 보더 (연한 핑크/크림) === */
-html[data-theme="usagi"] .border-pink-100 { border-color: #f4e0d2; }
-html[data-theme="usagi"] .border-pink-200 { border-color: #efced2; }
-html[data-theme="usagi"] .border-pink-50 { border-color: #f8ecdf; }
-html[data-theme="usagi"] .border-gray-200 { border-color: #e8ddc8; }
-html[data-theme="usagi"] .divide-pink-50 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #f8ecdf;
-}
-
-/* === 인풋 === */
-html[data-theme="usagi"] input[type="text"],
-html[data-theme="usagi"] input[type="password"],
-html[data-theme="usagi"] input[type="number"],
-html[data-theme="usagi"] input:not([type]) {
-  background-color: #fffef8;
-  color: #3f3a36;
-}
-html[data-theme="usagi"] input::placeholder { color: #c0b3a0; }
-
-/* === 호버 === */
-html[data-theme="usagi"] .hover\:bg-pink-50:hover { background-color: #fbf2e0; }
-html[data-theme="usagi"] .hover\:bg-pink-100:hover { background-color: #fbe0ea; }
-
-/* === 테마 버튼 자체 === */
-html[data-theme="usagi"] .theme-button-wrap {
-  background-color: #fffef8;
-  border-color: #efced2;
-}
-html[data-theme="usagi"] .theme-button-wrap .bg-pink-100 { background-color: #fbe4ec; }
-
-/* === 드로어 그림자 === */
-html[data-theme="usagi"] .shadow-2xl {
-  box-shadow: -4px 0 32px rgba(190, 130, 150, 0.18);
-}
-
-/* === 상태색 — 부족/주의 배경을 크림 톤에 맞춤
-   (정상=emerald 등 기능적 의미가 있는 상태색은 그대로 유지) === */
-html[data-theme="usagi"] .bg-red-50 { background-color: #fdeef0; }
-html[data-theme="usagi"] .bg-yellow-50 { background-color: #fbf4e0; }
-html[data-theme="usagi"] .bg-red-50\/40 { background-color: rgba(253, 238, 240, 0.7); }
-html[data-theme="usagi"] .bg-yellow-50\/40 { background-color: rgba(251, 244, 224, 0.7); }
-html[data-theme="usagi"] .bg-red-50\/50 { background-color: rgba(253, 238, 240, 0.8); }
-
-/* ============================================================
-   THEME: PINK  (data-theme="pink") — V-A 핑크 리파인
-   크림·블러시 레이어드 배경 + 화이트 카드, 로즈는 액션·활성 한정.
-   기본 스킨 토큰 치환이 중심 — 구 기본('pink' 저장) 사용자 대상.
-   ============================================================ */
-
-html[data-theme="pink"] {
-  --bg: #faf6f1;          /* 크림 베이스 */
-  --bg-sub: #f8e9ee;      /* 블러시 레이어 */
-  --ink: #2f2327;         /* 웜 차콜 */
-  --ink-soft: #55434a;
-  --ink-muted: #907e85;
-  --ink-faint: #c6b6bc;
-  --line: #f0e3e3;        /* 보더 1규칙 */
-  --line-strong: #e2cdd2;
-  --brand: #c93a6b;       /* 브랜드 로즈 — 액션 전용 */
-  --danger: #c33a33; /* 4.7:1 on --danger-bg (AA) */
-  --danger-bar: #e0655e;
-  --danger-bg: #fceeec;
-  --warn: #96620e; /* 4.7:1 on --warn-bg (AA) */
-  --warn-bar: #dca84e;
-  --warn-bg: #fbf2de;
-  --ok: #27784f; /* 4.8:1 on --ok-bg (AA) */
-  --ok-bar: #57a87e;
-  --ok-bg: #e9f4ec;
-}
-
-/* 크림 베이스 + 상단 블러시 라디얼 2겹 레이어드 */
-html[data-theme="pink"] body {
-  background:
-    radial-gradient(110% 46% at 50% 0%, #f8e9ee 0%, rgba(248, 233, 238, 0) 62%),
-    var(--bg);
-}
-
-/* 잉크 채움 액션(주요 버튼·활성 탭)을 로즈로 — V-A 핑크 사용처 한정 원칙 */
-html[data-theme="pink"] .bg-pink-500 { background-color: var(--brand); }
-html[data-theme="pink"] .hover\:bg-pink-600:hover { background-color: #a82d57; }
-html[data-theme="pink"] .border-pink-500 { border-color: var(--brand); }
-html[data-theme="pink"] .focus\:border-pink-400:focus { border-color: var(--brand); }
-html[data-theme="pink"] .focus\:ring-pink-300:focus,
-html[data-theme="pink"] .focus\:ring-pink-400:focus {
-  --tw-ring-color: color-mix(in srgb, var(--brand) 35%, transparent);
-}
-
-/* ============================================================
-   THEME: BAKERY  (data-theme="bakery") — V-B 베이커리 웜
-   오트밀·버터크림 표면 + 초콜릿 잉크,
-   상태색 테라코타(부족)/앰버(주의)/세이지(정상), 베리는 포인트만.
-   ============================================================ */
-
-html[data-theme="bakery"] {
-  --bg: #f4ede1;          /* 오트밀 */
-  --bg-sub: #faf5ea;      /* 페이퍼 — 리스트 헤더·섹션 */
-  --ink: #3b2c20;         /* 초콜릿 */
-  --ink-soft: #52402f;
-  --ink-muted: #6b5847;
-  --ink-faint: #a08d77;
-  --line: #e6d9c3;
-  --line-strong: #d3c2a4;
-  --brand: #c34a73;       /* 딸기 잼 베리 — 로고·활성 마커 */
-  --danger: #a44523;      /* 테라코타 — 5.0:1 on --danger-bg (AA) */
-  --danger-bar: #c65b36;
-  --danger-bg: #f7e5d9;
-  --warn: #85630c;        /* 앰버 — 4.7:1 on --warn-bg (AA) */
-  --warn-bar: #c79a2e;
-  --warn-bg: #f5ebce;
-  --ok: #556b49;          /* 세이지 — 4.9:1 on --ok-bg (AA) */
-  --ok-bar: #7d9370;
-  --ok-bg: #e9eedc;
-}
-
-/* 카드 서피스 — 웜 화이트 */
-html[data-theme="bakery"] .bg-white { background-color: #fffcf5; }
-
-/* 아이콘 타일·활성 배경 — 버터크림 토널 */
-html[data-theme="bakery"] .bg-pink-100 { background-color: #efe2cb; }
-html[data-theme="bakery"] .hover\:bg-pink-100:hover,
-html[data-theme="bakery"] .hover\:bg-pink-200:hover { background-color: #efe2cb; }
-
-/* 헤딩 — 시스템 세리프 스택 (세리프 웹폰트 추가 로드 없음 — 페이로드 절약) */
-html[data-theme="bakery"] .theme-jua {
-  font-family: ui-serif, Georgia, "Times New Roman", serif;
-}
 
 /* 가로 스크롤 칩 레일 — 스크롤바 숨김 (시안 B no-sb) */
 .no-sb::-webkit-scrollbar { display: none; }

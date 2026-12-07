@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_KR, Jua } from "next/font/google";
-import { Toaster } from "sonner";
+import { Jua } from "next/font/google";
+// Pretendard(동적 서브셋 — 화면에 나온 글자 묶음만 내려받는다). seoa-erp 와 같은 방식.
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import BottomTabBar from "@/components/BottomTabBar";
+import AppNav from "@/components/AppNav";
+import { CafeToaster } from "@/components/CafeToaster";
+import { THEME_BOOT_SCRIPT } from "@/lib/themes";
+import { themeCss } from "@/lib/theme-css";
 import "./globals.css";
+import "./cafe.css";
 
+// 캐릭터 테마 제목·말풍선 글꼴(lib/themes 의 --font-family-heading 이 var(--font-jua) 를 쓴다)
 const jua = Jua({
   variable: "--font-jua",
   subsets: ["latin"],
   weight: "400",
-});
-
-// 본문 폰트 — V-C 프로덕티브. 500(medium)은 400으로 폴백되므로 3웨이트만 로드
-const plexSansKR = IBM_Plex_Sans_KR({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -34,44 +33,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="ko"
-      suppressHydrationWarning
-      className={`${jua.variable} ${plexSansKR.variable} h-full antialiased`}
-    >
+    <html lang="ko" suppressHydrationWarning className={`${jua.variable} h-full`}>
+      <head>
+        {/* 세 테마의 Astryx 토큰 CSS — 서버가 미리 그려 첫 화면부터 저장된 테마 색이 나온다 */}
+        <style dangerouslySetInnerHTML={{ __html: themeCss }} />
+      </head>
       <body className="min-h-full flex flex-col">
-        {/* 테마 선적용 — 첫 페인트 전에 data-theme 설정으로 색 깜빡임(FOUC) 방지 */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('cafe-theme');var v=(t==='pink'||t==='bakery'||t==='dark'||t==='usagi')?t:'default';var d=document.documentElement;d.setAttribute('data-theme',v);d.classList.toggle('dark',v==='dark');}catch(e){}})();`,
-          }}
-        />
-        <div
-          className="fixed inset-0 -z-10 pointer-events-none"
-          style={{
-            backgroundImage: "url('/bg-pattern.png')",
-            backgroundSize: '90px 90px',
-            backgroundRepeat: 'repeat',
-            opacity: 0.07,
-          }}
-        />
-        {/* 우사기 테마 배경 워터마크 — CSS로 우사기일 때만 표시 */}
-        <div className="usagi-watermark -z-10" aria-hidden="true" />
         <ThemeProvider>
-          {/* 탭바 가림 방지: 모바일=하단 패딩(safe-area 포함), 데스크톱(lg+)=좌측 레일 폭만큼 패딩 */}
-          <div className="flex-1 flex flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-20">
-            {children}
-          </div>
-          <BottomTabBar />
+          {/* 첫 페인트 전 테마 적용 — 반드시 ThemeProvider 의 첫 자식(Theme 틀 안)이어야 한다 */}
+          <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+          <div className="app-main">{children}</div>
+          <AppNav />
+          <CafeToaster />
         </ThemeProvider>
-        {/* 토스트는 탭바 바로 위 고정 슬롯 — safe-area 포함 오프셋으로 탭바를 가리지 않음 */}
-        <Toaster
-          position="bottom-center"
-          offset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
-          mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
-          richColors
-          closeButton
-        />
       </body>
     </html>
   );

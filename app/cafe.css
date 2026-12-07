@@ -1,0 +1,132 @@
+/* 공통 틀 — 시안 app2.css 의 앱 바탕·머리 카드·아래 탭·왼쪽 메뉴·알림. 색은 전부 Astryx 토큰(테마가 정한다).
+   층 없이 둔다: sonner 가 넣는 CSS(층 없음)를 이겨야 알림 모양이 선다. 폭 700px 이상 = 넓은 화면(왼쪽 메뉴). */
+
+/* 바탕 — 밝게/어둡게는 html[data-cafe-mode](첫 페인트 전 스크립트·ThemeProvider)가 color-scheme 으로 정한다 */
+html { color-scheme: light; --cf-toast-bottom: calc(76px + env(safe-area-inset-bottom)); }
+html[data-cafe-mode="dark"] { color-scheme: dark; }
+body {
+  background: var(--color-background-body);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+.app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+.view { position: relative; width: 100%; max-width: 960px; margin: 0 auto; min-width: 0; padding: 16px 16px 24px; }
+.wide-only { display: none !important; }
+@media (min-width: 700px) {
+  html { --cf-toast-bottom: 24px; }
+  .app-main { padding-bottom: 0; padding-left: 232px; }
+  .view { padding: 28px clamp(20px, 4%, 48px) 48px; }
+  .wide-only { display: revert !important; }
+  .narrow-only { display: none !important; }
+}
+
+/* 화면 머리(기본 테마) */
+.hd { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; margin-bottom: 16px; }
+.hd-tx { min-width: 0; }
+.hd-sub { margin: 4px 0 0; font-size: var(--text-supporting-size); color: var(--color-text-secondary); }
+.hd-t { margin: 0; font-family: var(--font-family-heading); font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; }
+.logo { margin: 0; line-height: 0; }
+.logo-img { display: block; height: 24px; width: auto; max-width: 100%; }
+.logo-s { height: 20px; flex-shrink: 0; }
+html[data-cafe-mode="dark"] .logo-img { filter: invert(1); }
+/* 캐릭터 테마 제목은 Jua(굵기 하나) — 가짜 굵게를 막는다 */
+html:is([data-cafe-theme="usagi"], [data-cafe-theme="kuri"]) :is(.hd-t, .empty b) { font-weight: 400; letter-spacing: 0; }
+
+/* 캐릭터 머리 카드 — 무늬는 글자 없는 윗띠(hero-cap)에만 */
+.hero { position: relative; margin-bottom: 16px; overflow: hidden; background: var(--color-background-muted); border: 2px solid var(--color-text-primary); --cap-h: 14px; --m: 84px; }
+.hero-cap { display: block; height: var(--cap-h); }
+.hero-in { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 14px 12px 8px; }
+.hero-m { position: relative; flex-shrink: 0; width: var(--m); height: var(--m); margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.hero-m img { display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 90%; animation: cf-hop 2.8s ease-in-out infinite; }
+.hero-m.is-jump img { animation: cf-jump .5s ease-out; }
+.hero-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.hero-tx .hd-sub { margin: 0; }
+.hero-tx .logo-img { height: 24px; }
+.hero .logo-s { align-self: flex-start; margin-top: 2px; }
+.hero-say { position: relative; display: inline-block; max-width: 100%; margin-left: 8px; padding: 2px 12px; border: 2px solid var(--color-text-primary); border-radius: 16px;
+  background: var(--color-background-surface); color: var(--color-text-primary); font: 400 20px/1.35 var(--font-jua), var(--font-family-body); white-space: nowrap; animation: cf-pop .25s ease-out; }
+.hero-say::before { content: ""; position: absolute; left: -9px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right: 8px solid var(--color-text-primary); border-left: 0; }
+.hero-say::after { content: ""; position: absolute; left: -5px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-right: 6px solid var(--color-background-surface); border-left: 0; }
+/* 우사기 — 손으로 그은 듯 고르지 않은 둥근 모서리, 윗띠에 분홍 볼 무늬 */
+.hero[data-char="usagi"] { border-radius: 28px 20px 26px 18px / 20px 28px 18px 26px; }
+.hero[data-char="usagi"] .hero-cap { border-bottom: 2px solid var(--color-text-primary); background-color: var(--color-accent-muted);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cellipse cx='14' cy='7' rx='6' ry='3.6' fill='%23f4a7b4'/%3E%3Cpath d='M11.5 5.6l-1 2.8M14.2 5.6l-1 2.8M16.9 5.6l-1 2.8' stroke='%232b2622' stroke-width='1' stroke-linecap='round' opacity='.55'/%3E%3C/svg%3E"); }
+/* 쿠리만쥬 — 밤만주 꼴: 둥근 지붕 같은 윗모서리, 구운 갈색 윗면(깨 무늬) */
+.hero[data-char="kuri"] { --cap-h: 26px; --crust: light-dark(#90664e, #6b4a35); border-width: 1.5px; border-radius: 999px 999px 24px 24px / 44px 44px 24px 24px; }
+.hero[data-char="kuri"] .hero-cap { position: relative; background-color: var(--crust); border-radius: 0 0 50% 50% / 0 0 10px 10px; border-bottom: 1.5px solid var(--color-text-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='12'%3E%3Cellipse cx='6' cy='4' rx='1.6' ry='1' fill='%23fce4c0' opacity='.55'/%3E%3Cellipse cx='17' cy='9' rx='1.6' ry='1' fill='%23fce4c0' opacity='.55'/%3E%3C/svg%3E"); }
+@media (min-width: 700px) {
+  .hero { --m: 100px; }
+  .hero[data-char="kuri"] { border-radius: 96px 96px 24px 24px / 44px 44px 24px 24px; } /* 넓으면 납작한 렌즈가 되지 않게 */
+}
+@keyframes cf-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-8px) rotate(-4deg); } 70% { transform: translateY(0) scale(1.06, .94); } }
+@keyframes cf-hop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3px) rotate(2deg); } }
+@keyframes cf-pop { from { transform: scale(.94); } to { transform: scale(1); } } /* 투명에서 시작하지 않는다 — 멈춘 애니메이션에서도 보이게 */
+@media (prefers-reduced-motion: reduce) { .hero-m img, .hero-m.is-jump img, .hero-say, .cf-toast { animation: none; } }
+
+/* 아래 탭(폭 700px 미만) */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--color-background-surface); border-top: 1px solid var(--color-border); }
+.tb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; color: var(--color-text-secondary); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.tb[aria-current] { color: var(--color-text-primary); }
+.tabbar[data-char] .tb[aria-current] { color: var(--color-text-accent); }
+.tb:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -4px; border-radius: var(--radius-element); }
+.tb-i { position: relative; line-height: 0; }
+.tb-face { display: block; border-radius: 50%; object-fit: cover; background: var(--color-background-muted); box-shadow: 0 0 0 1.5px currentColor; margin: -3px; }
+.tb-l { font-size: 12px; font-weight: 500; }
+.tb[aria-current] .tb-l { font-weight: 700; }
+.tb-badge { position: absolute; top: -5px; left: 14px; min-width: 20px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--color-error); color: #fff;
+  font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 왼쪽 메뉴(폭 700px 이상) */
+.side { display: none; }
+@media (min-width: 700px) {
+  .tabbar { display: none; }
+  .side { display: block; position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; width: 232px; overflow-y: auto; padding: 20px 12px;
+    border-right: 1px solid var(--color-border); background: var(--color-background-surface); }
+}
+.side-hd { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px 16px; }
+.side-m { width: 40px; height: 40px; object-fit: contain; flex-shrink: 0; }
+.side .astryx-side-nav { width: 100%; height: auto; }
+.side .tb-face { width: 22px; height: 22px; margin: -1px; }
+
+/* 알림(sonner, 시안 알림 모양) — CafeToaster 가 반대 밝기 Theme 으로 감싸니, 그 안의 surface 가 곧 '뒤집힌 바탕'이다.
+   (--color-background-inverted 는 감싼 Theme 기준으로 다시 뒤집혀 글자와 같은 색이 된다) */
+[data-sonner-toaster] { font-family: var(--font-family-body); }
+.cf-toast { display: flex; align-items: center; gap: 10px; width: var(--width); min-height: 52px; padding: 6px 8px 6px 14px; border-radius: var(--radius-container);
+  background: var(--color-background-surface); color: var(--color-text-primary); box-shadow: var(--shadow-med); font-size: var(--text-body-size);
+  word-break: keep-all; overflow-wrap: break-word; }
+.cf-toast.cf-toast-err { background: var(--color-error); color: var(--color-on-error); }
+.cf-toast-i { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.cf-toast-i:empty { display: none; }
+.toast-face { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; object-fit: cover; background: #fff; }
+.toast-say { flex-shrink: 0; font: 400 17px/1.3 var(--font-jua), var(--font-family-body); white-space: nowrap; }
+.cf-toast-c { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.cf-toast-d { margin-top: 2px; font-size: var(--text-supporting-size); opacity: .8; }
+.cf-toast-act { flex-shrink: 0; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-element); background: transparent; color: inherit;
+  font: 600 var(--text-body-size)/1 var(--font-family-body); cursor: pointer; }
+.cf-toast-act:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.cf-toast-act:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+/* 여러 화면이 같이 쓰는 조각 */
+.sec-t { font-family: var(--font-family-body); margin: 28px 0 4px; font-size: var(--text-supporting-size); font-weight: 600; color: var(--color-text-secondary); }
+.ds { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; white-space: nowrap; }
+.ds > span { flex-shrink: 0; }
+.chev { color: var(--color-icon-secondary); line-height: 0; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 16px; text-align: center; }
+.empty img { width: 120px; height: 120px; object-fit: contain; }
+.empty b { font-family: var(--font-family-heading); font-size: 20px; font-weight: 600; }
+.empty p { margin: 0; font-size: var(--text-supporting-size); color: var(--color-text-secondary); }
+
+/* 테마 고르기(ThemeButton) */
+.th-thumb { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--color-border); }
+.th-thumb img { width: 34px; height: 34px; object-fit: contain; }
+.th-thumb[data-k="default"] { background: linear-gradient(135deg, #fff 50%, #1b1b1b 50%); }
+.th-thumb[data-k="usagi"] { background: #f7ebc8; }
+.th-thumb[data-k="kuri"] { background: #fce4c0; }
+.th-on { color: var(--color-text-accent); line-height: 0; }
+.seg { padding-top: 12px; }
