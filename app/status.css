@@ -29,5 +29,4 @@
 .tl-list { max-height: 256px; overflow-y: auto; }
 .log-del { width: 44px; height: 44px; border: 0; border-radius: var(--radius-element); background: transparent; color: var(--color-icon-secondary); cursor: pointer; display: grid; place-items: center; }
 .log-del:focus-visible { outline: 2px solid var(--focus-outline-color); }
-.log-load { padding: 56px 16px; text-align: center; color: var(--color-text-secondary); }
 .log-err { color: var(--color-text-error); }

@@ -66,7 +66,19 @@ html:is([data-cafe-theme="usagi"], [data-cafe-theme="kuri"]) :is(.hd-t, .empty b
 @keyframes cf-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-8px) rotate(-4deg); } 70% { transform: translateY(0) scale(1.06, .94); } }
 @keyframes cf-hop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3px) rotate(2deg); } }
 @keyframes cf-pop { from { transform: scale(.94); } to { transform: scale(1); } } /* 투명에서 시작하지 않는다 — 멈춘 애니메이션에서도 보이게 */
-@media (prefers-reduced-motion: reduce) { .hero-m img, .hero-m.is-jump img, .hero-say, .cf-toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-m img, .hero-m.is-jump img, .hero-say, .cf-toast, .ld-pic img { animation: none; } }
+
+/* 불러오는 화면(components/LoadingView) — 캐릭터가 기다리는 모습 + 화면 모양 스켈레톤 */
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ld-ch { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 0 16px; }
+.ld-pic { position: relative; flex-shrink: 0; width: 72px; height: 72px; }
+.ld-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 90%; animation: cf-wait-hop .9s ease-in-out infinite; }
+.ld-say { padding: 2px 12px; border: 2px solid var(--color-text-primary); border-radius: 16px; background: var(--color-background-surface); font: 400 18px/1.35 var(--font-jua), var(--font-family-body); white-space: nowrap; }
+.ld[data-char="kuri"] .ld-pic img { animation: cf-wait-sway 2.4s ease-in-out infinite; }
+.ld-rows { display: flex; flex-direction: column; }
+.ld-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 4px; border-bottom: 1px solid var(--color-border); }
+@keyframes cf-wait-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 20% { transform: translateY(0) scale(1.06, .92); } 55% { transform: translateY(-12px) scale(.96, 1.04); } }
+@keyframes cf-wait-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 
 /* 아래 탭(폭 700px 미만) */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);

@@ -11,6 +11,7 @@ import { List } from '@astryxdesign/core/List';
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import CategoryTabs from '@/components/CategoryTabs';
 import LowStockBanner from '@/components/LowStockBanner';
+import LoadingView from '@/components/LoadingView';
 import ItemRow, { type CellSave } from '@/components/ItemRow';
 import SortableItemRow from '@/components/SortableItemRow';
 import AddItemModal from '@/components/AddItemModal';
@@ -42,13 +43,16 @@ const CATEGORY_OFFSETS: Record<Category, number> = {
   '케익': 6000,
 };
 
+// 마지막으로 받은 목록 — 다시 들어오면 바로 그리고, 새로 받으면 바꾼다
+let lastItems: Item[] | null = null;
+
 export default function Home() {
   const { ch, cheer } = useTheme();
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(lastItems ?? []);
   const [activeCategory, setActiveCategory] = useState<Category>('파우더');
   const [user, setUser] = useState<CafeUser | null>(null);
   const [showAddItem, setShowAddItem] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!lastItems);
   const [loadError, setLoadError] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [reorderMode, setReorderMode] = useState(false);
@@ -107,6 +111,8 @@ export default function Home() {
     setItems(Array.isArray(data) ? data : []);
     setLoading(false);
   }, []);
+
+  useEffect(() => { if (!loading) lastItems = items; }, [items, loading]);
 
   useEffect(() => {
     fetchItems().catch(() => setLoadError(true));
@@ -731,7 +737,7 @@ export default function Home() {
               <Button variant="secondary" size="lg" label="다시 불러오기" onClick={() => { setLoadError(false); fetchItems().catch(() => setLoadError(true)); }} />
             </div>
           ) : (
-            <p className="tbl-msg" role="status">불러오는 중</p>
+            <LoadingView />
           )
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

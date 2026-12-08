@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { List } from '@astryxdesign/core/List';
 import { Item as Row } from '@astryxdesign/core/Item';
 import { PageHead } from '@/components/CharacterCard';
+import LoadingView from '@/components/LoadingView';
 import { useTheme } from '@/components/ThemeProvider';
 import '../status.css';
 import { getSession } from '@/lib/auth';
@@ -71,11 +72,14 @@ function getDateKey(iso: string) {
   return new Date(iso).toLocaleDateString('ko-KR');
 }
 
+// 마지막으로 받은 목록 — 다시 들어오면 바로 그리고, 새로 받으면 바꾼다
+let lastLogs: { logs: LogEntry[]; items: Item[] } | null = null;
+
 export default function LogsPage() {
   const router = useRouter();
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [logs, setLogs] = useState<LogEntry[]>(lastLogs?.logs ?? []);
+  const [items, setItems] = useState<Item[]>(lastLogs?.items ?? []);
+  const [loading, setLoading] = useState(!lastLogs);
   const [failed, setFailed] = useState(false);
   const { ch } = useTheme();
   const [isDeveloper, setIsDeveloper] = useState(false);
@@ -96,8 +100,11 @@ export default function LogsPage() {
       fetch('/api/logs?limit=1000').then(r => r.json()),
       fetch('/api/items').then(r => r.json()),
     ]).then(([logsData, itemsData]) => {
-      setLogs(Array.isArray(logsData) ? logsData : []);
-      setItems(Array.isArray(itemsData) ? itemsData : []);
+      const l = Array.isArray(logsData) ? logsData : [];
+      const it = Array.isArray(itemsData) ? itemsData : [];
+      lastLogs = { logs: l, items: it };
+      setLogs(l);
+      setItems(it);
     }).catch(() => setFailed(true)).finally(() => setLoading(false));
   }, [router]);
 
@@ -177,7 +184,7 @@ export default function LogsPage() {
     return (
       <main className="view">
         <PageHead title="기록" />
-        <p className="log-load" role="status">불러오는 중...</p>
+        <LoadingView sum />
       </main>
     );
   }
