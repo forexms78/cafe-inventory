@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { Item, CafeUser, getStockStatus, Unit } from '@/types';
 import { Plus, Minus, ShoppingCart, Pencil, GripVertical, Trash2 } from 'lucide-react';
 import { Item as Row } from '@astryxdesign/core/Item';
@@ -8,7 +8,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import PriceCompareModal from '@/components/PriceCompareModal';
 import ExpiryModal from '@/components/ExpiryModal';
-import { playClickSound } from '@/lib/sounds';
+import { playClickSound, preloadVoices } from '@/lib/sounds';
+import { useTheme } from '@/components/ThemeProvider';
 
 interface Props {
   item: Item;
@@ -63,6 +64,8 @@ const StockCell = forwardRef<StockCellRef, {
   const [editing, setEditing] = useState(false);
   const [inputVal, setInputVal] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const { theme } = useTheme();
+  useEffect(() => preloadVoices(theme), [theme]);
 
   useImperativeHandle(ref, () => ({
     startEditing: () => {
@@ -93,7 +96,7 @@ const StockCell = forwardRef<StockCellRef, {
   const pressHandlers = (delta: number) => ({
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     onClick: () => {
-      playClickSound(delta > 0 ? 'plus' : 'minus');
+      playClickSound(delta > 0 ? 'plus' : 'minus', theme);
       onStockStep?.(itemId, field, delta);
     },
   });

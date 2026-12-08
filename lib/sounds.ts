@@ -92,9 +92,80 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-export function playClickSound(type: ClickType) {
+// 캐릭터 목소리 — 묶음(직전 누름에서 BURST_MS 안에 이어 누름)의 첫 누름만. 이어지는 누름은 아래 기존 효과음
+const BURST_MS = 1200;
+const VOICE_GAIN = 0.5;
+const VOICE_COUNT: Record<string, number> = { usagi: 11, kuri: 7 }; // 방향당 파일 수 (up-NN / down-NN)
+const voiceBuf = new Map<string, AudioBuffer>();
+const voiceLoading = new Set<string>();
+const lastIdx: Record<string, number> = {};
+let lastPress = 0;
+let voiceGain: GainNode | null = null;
+
+export function preloadVoices(theme: string) {
+  const n = VOICE_COUNT[theme];
+  const ctx = n ? getAudioContext() : null;
+  if (!ctx) return;
+  for (const dir of ['up', 'down']) {
+    for (let i = 1; i <= n; i++) {
+      const url = `/sounds/${theme}/${dir}-${String(i).padStart(2, '0')}.mp3`;
+      if (voiceBuf.has(url) || voiceLoading.has(url)) continue;
+      voiceLoading.add(url);
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((a) => ctx.decodeAudioData(a))
+        .then((b) => voiceBuf.set(url, b))
+        .catch(() => {})
+        .finally(() => voiceLoading.delete(url));
+    }
+  }
+}
+
+function playVoice(ctx: AudioContext, theme: string, dir: string): boolean {
+  const n = VOICE_COUNT[theme];
+  if (!n) return false;
+  const key = theme + dir;
+  const ready: number[] = [];
+  for (let i = 1; i <= n; i++) if (voiceBuf.has(`/sounds/${theme}/${dir}-${String(i).padStart(2, '0')}.mp3`)) ready.push(i);
+  if (!ready.length) return false;
+  const pool = ready.length > 1 ? ready.filter((i) => i !== lastIdx[key]) : ready;
+  const idx = pool[Math.floor(Math.random() * pool.length)];
+  lastIdx[key] = idx;
+  const src = ctx.createBufferSource();
+  src.buffer = voiceBuf.get(`/sounds/${theme}/${dir}-${String(idx).padStart(2, '0')}.mp3`)!;
+  const g = ctx.createGain();
+  g.gain.value = VOICE_GAIN;
+  src.connect(g);
+  g.connect(ctx.destination);
+  src.start();
+  voiceGain = g;
+  return true;
+}
+
+function fadeVoice(ctx: AudioContext) {
+  if (!voiceGain) return;
+  const t = ctx.currentTime;
+  voiceGain.gain.setValueAtTime(voiceGain.gain.value, t);
+  voiceGain.gain.linearRampToValueAtTime(0, t + 0.08);
+  voiceGain = null;
+}
+
+export function playClickSound(type: ClickType, theme = 'default') {
   const ctx = getAudioContext();
   if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const t0 = performance.now();
+  const first = t0 - lastPress > BURST_MS;
+  lastPress = t0;
+  try {
+    if (first) {
+      preloadVoices(theme);
+      if (playVoice(ctx, theme, type === 'plus' ? 'up' : 'down')) return;
+    } else {
+      fadeVoice(ctx);
+    }
+  } catch { /* 목소리가 안 나도 기존 효과음으로 */ }
 
   const now = ctx.currentTime;
   const isPlus = type === 'plus';
