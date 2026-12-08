@@ -14,34 +14,44 @@ interface Props {
 
 export default function ChangePasswordModal({ open, onClose }: Props) {
   const [target, setTarget] = useState<'owner' | 'manager'>('manager');
+  const [myPw, setMyPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleChange = async () => {
-    if (!newPw.trim()) return;
+    if (!newPw.trim() || !myPw) return;
     setLoading(true);
-    const res = await fetch('/api/auth/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: target, newPassword: newPw }),
-    });
-    const data = await res.json();
+    let res: Response, data: { error?: string };
+    try {
+      res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: target, newPassword: newPw, myPassword: myPw }),
+      });
+      data = await res.json().catch(() => ({}));
+    } catch {
+      setLoading(false);
+      setMsg('연결이 끊겼습니다. 다시 눌러 주세요');
+      return;
+    }
     setLoading(false);
     if (res.ok) {
       setMsg('비밀번호가 변경되었습니다.');
       setNewPw('');
+      setMyPw('');
       setTimeout(() => { setMsg(''); onClose(); }, 1200);
     } else {
-      setMsg(data.error);
+      setMsg(data.error || '변경하지 못했습니다');
     }
   };
 
-  const ok = msg.includes('변경');
+  const ok = msg === '비밀번호가 변경되었습니다.';
+  const close = () => { setMyPw(''); setNewPw(''); setMsg(''); onClose(); };
   return (
-    <Dialog isOpen={open} onOpenChange={o => { if (!o) onClose(); }} width={340}>
+    <Dialog isOpen={open} onOpenChange={o => { if (!o) close(); }} width={340}>
       <Layout
-        header={<DialogHeader title="비밀번호 바꾸기" onOpenChange={o => { if (!o) onClose(); }} />}
+        header={<DialogHeader title="비밀번호 바꾸기" onOpenChange={o => { if (!o) close(); }} />}
         content={
           <LayoutContent>
             <div className="dlg-body">
@@ -49,6 +59,16 @@ export default function ChangePasswordModal({ open, onClose }: Props) {
                 <SegmentedControlItem value="owner" label="오너" />
                 <SegmentedControlItem value="manager" label="매니저" />
               </SegmentedControl>
+              <TextInput
+                label="내 비밀번호"
+                isLabelHidden
+                type="password"
+                size="lg"
+                placeholder="내 비밀번호"
+                value={myPw}
+                onChange={setMyPw}
+                autoComplete="current-password"
+              />
               <TextInput
                 label="새 비밀번호"
                 isLabelHidden

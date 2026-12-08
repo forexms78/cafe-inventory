@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { useState, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { Item, CafeUser, getStockStatus, Unit } from '@/types';
 import { Plus, Minus, ShoppingCart, Pencil, GripVertical, Trash2 } from 'lucide-react';
 import { Item as Row } from '@astryxdesign/core/Item';
@@ -63,14 +63,6 @@ const StockCell = forwardRef<StockCellRef, {
   const [editing, setEditing] = useState(false);
   const [inputVal, setInputVal] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const delayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const repeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const repeatedRef = useRef(false);
-  const valueRef = useRef(value);
-  const stepRef = useRef(onStockStep);
-
-  useEffect(() => { valueRef.current = value; }, [value]);
-  useEffect(() => { stepRef.current = onStockStep; }); // 반복 중에도 최신 함수로 저장
 
   useImperativeHandle(ref, () => ({
     startEditing: () => {
@@ -97,50 +89,13 @@ const StockCell = forwardRef<StockCellRef, {
     setEditing(false);
   }, [inputVal, itemId, field, onStockChange, maxVal]);
 
-  const stopLongPress = useCallback(() => {
-    if (delayRef.current) clearTimeout(delayRef.current);
-    if (repeatRef.current) clearInterval(repeatRef.current);
-    delayRef.current = null;
-    repeatRef.current = null;
-  }, []);
-
-  useEffect(() => stopLongPress, [stopLongPress]); // unmount 시 반복 정리
-
-  // 400ms 딜레이 후 150ms 반복. 끝(0·최대)에 닿으면 멈춘다 — 단추가 disabled 되면 떼는 이벤트가 안 올 수 있다
-  const startLongPress = (e: React.PointerEvent, delta: number) => {
-    if (e.button !== 0) return;
-    stopLongPress();
-    repeatedRef.current = false;
-    delayRef.current = setTimeout(() => {
-      repeatRef.current = setInterval(() => {
-        const next = Math.min(maxVal, Math.max(0, valueRef.current + delta));
-        if (next === valueRef.current) return stopLongPress();
-        repeatedRef.current = true;
-        playClickSound(delta > 0 ? 'plus' : 'minus');
-        stepRef.current?.(itemId, field, delta);
-      }, 150);
-    }, 400);
-  };
-
-  // 길게 눌러 이미 올렸으면 손 뗄 때 오는 click 은 무시(키보드 click 은 detail 0)
-  const handleStep = (e: React.MouseEvent, delta: number) => {
-    if (repeatedRef.current && e.detail !== 0) {
-      repeatedRef.current = false;
-      return;
-    }
-    playClickSound(delta > 0 ? 'plus' : 'minus');
-    onStockStep?.(itemId, field, delta);
-  };
-
-  // 터치·마우스 공용 포인터 이벤트 — 스크롤로 바뀌면 pointercancel 로 멈춘다
+  // ponytail: 길게 누르기 반복은 껐다 — 운영 폰에서 손을 떼도 반복이 멈추지 않아 숫자가 계속 올랐다(12-08). 많이 바꿀 땐 숫자 칸을 눌러 입력
   const pressHandlers = (delta: number) => ({
-    onPointerDown: (e: React.PointerEvent) => startLongPress(e, delta),
-    onPointerUp: stopLongPress,
-    onPointerLeave: stopLongPress,
-    onPointerCancel: stopLongPress,
-    // 메뉴만 막고 멈추지 않는다 — 터치 길게 누르기도 contextmenu 를 내서, 멈추면 반복이 죽는다
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-    onClick: (e: React.MouseEvent) => handleStep(e, delta),
+    onClick: () => {
+      playClickSound(delta > 0 ? 'plus' : 'minus');
+      onStockStep?.(itemId, field, delta);
+    },
   });
 
   const label = `${name} ${FIELD_LABEL[field]}`;
@@ -191,7 +146,7 @@ const StockCell = forwardRef<StockCellRef, {
   // 팬트리·사무실 — 숫자만 표시, 탭하면 직접 입력
   if (compact) return editing ? <span className="num-c">{editInput}</span> : numButton;
 
-  // Astryx 단추는 isDisabled 를 aria-disabled 로 건다 — 누르기·떼기 이벤트는 그대로 오고 click 만 막힌다
+  // Astryx 단추는 isDisabled 를 aria-disabled 로 건다 — click 만 막힌다
   return (
     <div className="step">
       <IconButton
