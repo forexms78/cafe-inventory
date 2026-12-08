@@ -159,11 +159,10 @@ export function playClickSound(type: ClickType, theme = 'default') {
   const first = t0 - lastPress > BURST_MS;
   lastPress = t0;
   try {
+    fadeVoice(ctx); // 앞 목소리가 아직 나오면 줄여 끊는다 — 새 묶음이 1.2초 뒤에 와도 1.5초짜리 목소리와 겹치지 않게
     if (first) {
       preloadVoices(theme);
       if (playVoice(ctx, theme, type === 'plus' ? 'up' : 'down')) return;
-    } else {
-      fadeVoice(ctx);
     }
   } catch { /* 목소리가 안 나도 기존 효과음으로 */ }
 
