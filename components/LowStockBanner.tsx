@@ -19,7 +19,7 @@ export default function LowStockBanner({ items, loading, failed, onSelect }: Pro
   const danger = items.filter(i => getStockStatus(i) === 'danger');
   const warning = items.filter(i => getStockStatus(i) === 'warning');
 
-  if (loading && failed) return null; // 첫 불러오기 실패 — 뼈대를 계속 그리지 않는다
+  if (failed) return null; // 첫 불러오기 실패 — 뼈대를 계속 그리지 않는다
   if (loading) {
     return (
       <div className="strip" aria-hidden="true">

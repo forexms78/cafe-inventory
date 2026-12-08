@@ -77,9 +77,9 @@ let lastLogs: { logs: LogEntry[]; items: Item[] } | null = null;
 
 export default function LogsPage() {
   const router = useRouter();
-  const [logs, setLogs] = useState<LogEntry[]>(lastLogs?.logs ?? []);
-  const [items, setItems] = useState<Item[]>(lastLogs?.items ?? []);
-  const [loading, setLoading] = useState(!lastLogs);
+  const [logs, setLogs] = useState<LogEntry[]>(() => (getSession() && lastLogs?.logs) || []);
+  const [items, setItems] = useState<Item[]>(() => (getSession() && lastLogs?.items) || []);
+  const [loading, setLoading] = useState(() => !(getSession() && lastLogs));
   const [failed, setFailed] = useState(false);
   const { ch } = useTheme();
   const [isDeveloper, setIsDeveloper] = useState(false);
@@ -100,13 +100,13 @@ export default function LogsPage() {
       fetch('/api/logs?limit=1000').then(r => r.json()),
       fetch('/api/items').then(r => r.json()),
     ]).then(([logsData, itemsData]) => {
-      const l = Array.isArray(logsData) ? logsData : [];
-      const it = Array.isArray(itemsData) ? itemsData : [];
-      lastLogs = { logs: l, items: it };
-      setLogs(l);
-      setItems(it);
+      setLogs(Array.isArray(logsData) ? logsData : []);
+      setItems(Array.isArray(itemsData) ? itemsData : []);
     }).catch(() => setFailed(true)).finally(() => setLoading(false));
   }, [router]);
+
+  // 지운 기록까지 저장본에 따라가게 받은 뒤의 목록을 그대로 둔다
+  useEffect(() => { if (!loading && !failed) lastLogs = { logs, items }; }, [logs, items, loading, failed]);
 
   const handleDeleteLog = async (logId: string) => {
     await fetch(`/api/logs?id=${logId}`, { method: 'DELETE' }).catch(() => {});

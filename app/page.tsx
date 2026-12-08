@@ -48,11 +48,11 @@ let lastItems: Item[] | null = null;
 
 export default function Home() {
   const { ch, cheer } = useTheme();
-  const [items, setItems] = useState<Item[]>(lastItems ?? []);
+  const [items, setItems] = useState<Item[]>(() => (getSession() && lastItems) || []);
   const [activeCategory, setActiveCategory] = useState<Category>('파우더');
   const [user, setUser] = useState<CafeUser | null>(null);
   const [showAddItem, setShowAddItem] = useState(false);
-  const [loading, setLoading] = useState(!lastItems);
+  const [loading, setLoading] = useState(() => !(getSession() && lastItems));
   const [loadError, setLoadError] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [reorderMode, setReorderMode] = useState(false);
@@ -110,6 +110,7 @@ export default function Home() {
     if (inflightRef.current > 0 || undoTimerRef.current || seq !== writeSeqRef.current) return;
     setItems(Array.isArray(data) ? data : []);
     setLoading(false);
+    setLoadError(false); // 첫 불러오기가 실패했어도 뒤 갱신이 되면 오류 화면을 걷는다
   }, []);
 
   useEffect(() => { if (!loading) lastItems = items; }, [items, loading]);
@@ -730,7 +731,7 @@ export default function Home() {
 
       {/* 재고 표 */}
       <section data-explodable className="tbl" aria-label={`${activeCategory} 재고`}>
-        {loading ? (
+        {loading || loadError ? (
           loadError ? (
             <div className="tbl-err" role="alert">
               <p>재고를 불러오지 못했어요</p>
